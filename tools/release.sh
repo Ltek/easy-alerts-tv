@@ -17,9 +17,11 @@ p = "custom_components/easy_alerts_tv/const.py"; s = open(p).read()
 open(p, "w").write(re.sub(r'VERSION: Final = "[0-9.]+"', f'VERSION: Final = "{v}"', s))
 for f in ("easy-alerts-tv-panel.js", "easy-alerts-tv-test-card.js"):
     p = f"custom_components/easy_alerts_tv/frontend/{f}"; s = open(p).read()
-    open(p, "w").write(re.sub(r"^// Version: v[0-9.]+", f"// Version: v{v}", s, flags=re.M))
+    s = re.sub(r"^// Version: v[0-9.]+", f"// Version: v{v}", s, flags=re.M)
+    open(p, "w").write(re.sub(r'^const TVT_VERSION = "[0-9.]+";', f'const TVT_VERSION = "{v}";', s, flags=re.M))
 PY
 for f in custom_components/easy_alerts_tv/frontend/*.js; do node --check "$f"; done
+grep -q "^const TVT_VERSION = \"$V\";" custom_components/easy_alerts_tv/frontend/easy-alerts-tv-test-card.js || { echo "test card version isn't $V"; exit 1; }
 "${PY:-$HOME/.venvs/easy-alert-popups/bin/python}" -m pytest -q -p no:logging
 git add -A
 git -c user.name=LTek -c user.email=1626802+Ltek@users.noreply.github.com commit -q -m "v$V${MSG:+: $MSG}"

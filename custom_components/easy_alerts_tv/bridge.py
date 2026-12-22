@@ -55,7 +55,8 @@ SAMPLES: dict[str, dict[str, Any]] = {
     "styled": {"label": "Leak", "message": "Kitchen sink: water!", "secondary": "Check under the sink", "priority": "warning", "color": "#00bcd4"},
     "critical": {"label": "Smoke", "message": "Smoke in the kitchen", "secondary": "", "priority": "critical"},
     "notification": {"label": "", "message": "Bypasses - All Off", "secondary": "All bypasses are now off.", "priority": "info", "notification": True},
-    "camera": {"label": "Doorbell", "message": "Someone is at the front door", "secondary": "", "priority": "warning"},
+    "camera": {"label": "Doorbell", "message": "Someone is at the front door", "secondary": "Live picture (MJPEG)", "priority": "warning"},
+    "camera_stream": {"label": "Doorbell", "message": "Someone is at the front door", "secondary": "Video stream (HLS)", "priority": "warning"},
     "buttons": {"label": "Test", "message": "Press Acknowledge or Snooze with the remote", "secondary": "The press shows on the test card", "priority": "info"},
     "position": {"label": "", "message": "Position", "secondary": "", "priority": "info"},
     "banner": {"label": "", "message": "Easy Alerts' own banner", "secondary": "The same drawing as on a screen", "priority": "info"},
@@ -418,7 +419,7 @@ class Bridge:
         if kind not in SAMPLES:
             return f"no sample {kind}"
         d = {"alert": "test", "name": f"Test: {kind}", **SAMPLES[kind]}
-        if kind == "camera":
+        if kind in ("camera", "camera_stream"):
             if not camera.startswith("camera."):
                 return "pick a camera first"
             d["camera"] = camera
@@ -430,8 +431,8 @@ class Bridge:
                      message=f"Easy Alerts banner: {BANNER_LOOK_NAMES.get(look, look)}")
         pid = f"{TEST_ID}-{kind}"
         data = {**self.payload(d, pid), "duration": 4 if kind == "position" else 30}
-        if kind == "camera":  # a sample shows its camera whatever the Camera setting
-            data.update(camera_entity=camera, camera_mode=self.opts[CONF_CAMERA_MODE] if self.opts[CONF_CAMERA_MODE] in CAMERA_MODES else "mjpeg")
+        if kind in ("camera", "camera_stream"):  # whatever the Camera settings: the live picture (in a web view), or the video stream
+            data.update(camera_entity=camera, camera_mode="stream" if kind == "camera_stream" else "mjpeg")
         if kind == "position":
             data["position"] = position
             data.pop("buttons", None)

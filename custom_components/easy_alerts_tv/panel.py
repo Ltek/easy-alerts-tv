@@ -32,7 +32,11 @@ def async_add_test_card(hass: HomeAssistant) -> None:
     try:
         from homeassistant.components import frontend  # noqa: PLC0415
 
-        frontend.add_extra_js_url(hass, f"{URL_BASE}/{TEST_CARD_FILE}?v={VERSION}")
+        try:  # the version and the file's time: a new build is a new URL, so browsers never keep an old copy
+            bust = int((FRONTEND / TEST_CARD_FILE).stat().st_mtime)
+        except OSError:
+            bust = 0
+        frontend.add_extra_js_url(hass, f"{URL_BASE}/{TEST_CARD_FILE}?v={VERSION}&m={bust}")
         hass.data[f"{DOMAIN}_card"] = True
     except Exception as err:  # noqa: BLE001
         _LOGGER.debug("Easy Alerts TV: test card not added: %s", err)

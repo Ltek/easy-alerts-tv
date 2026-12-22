@@ -1,5 +1,13 @@
 # Changelog
 
+## v2026.12.22.10
+
+- **Test card: two camera steps,** to compare: 7. the live picture (MJPEG, as now, shown in a web view) and 8. the
+  video stream (HLS). Each asks you to press Up, to see whether the highlight stays on the buttons.
+- **The test card is always the newest:** its address carries the build and the file's time, so a browser can't keep
+  an old copy, and a card older than the integration reloads the page once (and says so if it's still old). The
+  card shows its version.
+
 ## v2026.12.22.9
 
 - **Every popup in the modern look:** the PiPup popups too (Look: PiPup's popup, the live camera popups and the test

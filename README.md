@@ -45,9 +45,10 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 The integration adds a card to every dashboard: **Easy Alerts TV: test** (`type: custom:easy-alerts-tv-test-card`,
 for administrators). Pick the TV, tap a step, look at the TV, then **Pass** or **Fail**:
 
-1. Test popup · 2. Easy Alerts banner (pick the look on the card) · 3. Info alert · 4. Style colour · 5. Critical alert · 6. Notification · 7. Doorbell camera (pick the
-camera on the card) · 8. Buttons (press them with the remote; the press shows on the card) · 9. Positions (all 9) ·
-10. Close the test popups · 11. Catch up.
+1. Test popup · 2. Easy Alerts banner (pick the look on the card) · 3. Info alert · 4. Style colour · 5. Critical alert ·
+6. Notification · 7. Camera: live picture (MJPEG) · 8. Camera: video stream (HLS) (pick the camera on the card; press Up
+on each to see whether the highlight stays on the buttons) · 9. Buttons (press them with the remote; the press shows on
+the card) · 10. Positions (all 9) · 11. Close the test popups · 12. Catch up.
 
 The test popups use the settings on the Alerts tab and never acknowledge or snooze a real alert. Each verdict goes
 into the page's **Activity** (Tests), and the latest show at the bottom of the card.

@@ -288,6 +288,11 @@ async def test_the_test_cards_samples_verdicts_and_buttons(hass: HomeAssistant, 
     assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera"))["error"] == "pick a camera first"
     await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera", camera="camera.front")
     assert pipup[-1].data["camera_entity"] == "camera.front", "a sample shows its camera even with Camera off"
+    assert pipup[-1].data["camera_mode"] == "mjpeg"
+    await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera_stream", camera="camera.front")
+    d = pipup[-1].data
+    assert (d["camera_entity"], d["camera_mode"], d["popup_id"]) == ("camera.front", "stream", "ea-test-camera_stream")
+    assert [b["id"] for b in d["buttons"]] == ["ack", "snooze"] and d["background_color"] == "#1c2333"
     await ws(type=f"{DOMAIN}/sample", tv=tv, kind="position", position="top_left")
     d = pipup[-1].data
     assert (d["position"], d["duration"], d["title"]) == ("top_left", 4, "Position: top left") and "buttons" not in d
@@ -303,8 +308,8 @@ async def test_the_test_cards_samples_verdicts_and_buttons(hass: HomeAssistant, 
     await ws(type=f"{DOMAIN}/verdict", step="3 Style colour", ok=True, tv=tv)
     assert (b.log[0]["what"], b.log[0]["alert"], b.log[0]["ok"]) == ("verdict", "✓ Pass: 3 Style colour", True)
     n = len(pipup)
-    assert (await ws(type=f"{DOMAIN}/clear_samples"))["closed"] == 4  # styled, camera, position, notification
-    assert {x.data["popup_id"] for x in pipup[n:]} == {"ea-test-styled", "ea-test-camera", "ea-test-position", "ea-test-notification"}
+    assert (await ws(type=f"{DOMAIN}/clear_samples"))["closed"] == 5  # styled, camera, camera_stream, position, notification
+    assert {x.data["popup_id"] for x in pipup[n:]} == {"ea-test-styled", "ea-test-camera", "ea-test-camera_stream", "ea-test-position", "ea-test-notification"}
     assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="nope"))["error"] == "no sample nope"
 
 

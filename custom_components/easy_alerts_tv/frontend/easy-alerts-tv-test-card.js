@@ -1,7 +1,8 @@
 // Easy Alerts TV: the test card (custom:easy-alerts-tv-test-card). Added to every dashboard by the integration.
 // One row per step: tap it to run it on the chosen TV; Pass / Fail on the right say how it looked. Each verdict goes
 // into Easy Alerts TV's activity (its page → Activity → Tests), and the last ones show at the bottom.
-// Version: v2026.12.22.9
+// Version: v2026.12.22.10
+const TVT_VERSION = "2026.12.22.10";
 
 const TVT_DOMAIN = "easy_alerts_tv";
 const tvtEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,7 +15,8 @@ const TVT_STEPS = [
   ["styled", "Style colour", "Leak · Kitchen sink: water! with a cyan border (needs Style colour on).", "mdi:palette-outline", true],
   ["critical", "Critical alert", "Smoke · Smoke in the kitchen, with a red border.", "mdi:alert-octagon-outline", true],
   ["notification", "Notification", "Its title (Bypasses - All Off), then its message.", "mdi:message-badge-outline", true],
-  ["camera", "Doorbell camera", "Someone is at the front door, with the camera below, live.", "mdi:doorbell-video", true],
+  ["camera", "Camera: live picture", "The camera as now (MJPEG, in a web view). Then press Up: does the highlight leave the buttons?", "mdi:doorbell-video", true],
+  ["camera_stream", "Camera: video stream", "The same as a video stream (HLS, a few seconds behind). Press Up: do the buttons keep it?", "mdi:cctv", true],
   ["buttons", "Buttons", "Press Acknowledge or Snooze with the remote: the press shows below.", "mdi:gesture-tap-button", true],
   ["position", "Positions", "Around the screen, 4 s at each of the 9 places, ending in the center.", "mdi:arrow-all", true],
   ["clear", "Close the test popups", "Closes every test popup still on the TVs.", "mdi:close-box-multiple-outline", true],
@@ -47,6 +49,12 @@ class EasyAlertsTvTestCard extends HTMLElement {
       const s = await this._ws("state");
       const same = this._s && s.rev === this._s.rev && JSON.stringify(s.tvs) === JSON.stringify(this._s.tvs);
       this._s = s; this._err = "";
+      // an older copy of this card than the integration's: load the new one (once per version, so it can't loop)
+      if (s.version && s.version !== TVT_VERSION) {
+        const k = `eat-tvt-reload-${s.version}`;
+        if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); return; }
+        this._stale = s.version;
+      } else this._stale = "";
       if (!this._tv || !s.tvs.some((t) => t.entity === this._tv)) this._tv = (s.tvs.find((t) => t.chosen) || s.tvs[0])?.entity || "";
       if (!same && !this._focused()) this._render();
     } catch (e) {
@@ -104,14 +112,15 @@ class EasyAlertsTvTestCard extends HTMLElement {
     const head = this._err ? `<div class="hd bad">${tvtEsc(this._err)}</div>`
       : !s ? `<div class="hd">Loading…</div>`
       : `<div class="hd"><div class="ht"><ha-icon icon="mdi:television-guide"></ha-icon><b>Easy Alerts TV: test</b>
-          <span class="st ${this._busy ? "run" : ""}">${this._busy ? "Running…" : "Ready"}</span></div>
+          <span class="st ${this._busy ? "run" : ""}">${this._busy ? "Running…" : "Ready"}</span><span class="ver">v${tvtEsc(TVT_VERSION)}</span></div>
+          ${this._stale ? `<div class="msg bad">This card is v${tvtEsc(TVT_VERSION)}; Easy Alerts TV is v${tvtEsc(this._stale)}. Clear the browser's cache (or the app's: Settings → Companion app → Debugging → Reset frontend cache), then reload.</div>` : ""}
           <div class="hs">Pick the TV, tap a step, look at the TV, then Pass or Fail. Verdicts go to Easy Alerts TV → Activity → Tests.</div>
           <div class="tvs">${s.tvs.length ? s.tvs.map((t) => `<button class="tvc ${t.entity === this._tv ? "on" : ""} ${t.online === false ? "off" : ""}" data-tv="${tvtEsc(t.entity)}" title="${tvtEsc(t.entity)}">
             <ha-icon icon="mdi:television"></ha-icon>${tvtEsc(t.name)}${t.online === false ? " (offline)" : ""}</button>`).join("")
             : `<span class="bad">No PiPup TVs found. Set them up in the PiPup integration.</span>`}</div>
           ${tv?.problems?.length ? `<div class="bad small">${tv.problems.map(tvtEsc).join(". ")}.</div>` : ""}
           <div class="lk"><span>Look for step 2: a modern design (or the classic one, to compare)</span><div class="tvs">${(s.banner_looks || []).map((l) => `<button class="tvc ${(this._look || s.banner_looks[0]) === l ? "on" : ""}" data-look="${tvtEsc(l)}">${tvtEsc(s.banner_look_names?.[l] || l)}</button>`).join("")}</div></div>
-          <label class="cam"><span>Camera for step 7</span><input list="tvt-cams" data-cam value="${tvtEsc(this._camera || "")}" placeholder="camera.front_door">
+          <label class="cam"><span>Camera for steps 7 and 8</span><input list="tvt-cams" data-cam value="${tvtEsc(this._camera || "")}" placeholder="camera.front_door">
             <datalist id="tvt-cams">${Object.keys(this._hass?.states || {}).filter((e) => e.startsWith("camera.")).sort()
               .map((e) => `<option value="${tvtEsc(e)}">${tvtEsc(this._hass.states[e].attributes?.friendly_name || e)}</option>`).join("")}</datalist></label>
           ${this._msg ? `<div class="msg ${this._msg.bad ? "bad" : ""}">${tvtEsc(this._msg.text)}</div>` : ""}</div>`;
@@ -187,6 +196,7 @@ const TVT_CSS = `
   .ht ha-icon { color: var(--primary-color); }
   .st { margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 10px; background: color-mix(in srgb, var(--success-color, #4caf50) 20%, transparent); }
   .st.run { background: color-mix(in srgb, var(--warning-color, #ff9800) 25%, transparent); }
+  .ver { font-size: 11px; color: var(--secondary-text-color); }
   .hs, .small { font-size: 12.5px; color: var(--secondary-text-color); line-height: 1.35; }
   .tvs { display: flex; flex-wrap: wrap; gap: 6px; }
   .tvc { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color);
