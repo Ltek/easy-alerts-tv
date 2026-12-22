@@ -1,8 +1,8 @@
 // Easy Alerts TV: the test card (custom:easy-alerts-tv-test-card). Added to every dashboard by the integration.
 // One row per step: tap it to run it on the chosen TV; Pass / Fail on the right say how it looked. Each verdict goes
 // into Easy Alerts TV's activity (its page → Activity → Tests), and the last ones show at the bottom.
-// Version: v2026.12.22.10
-const TVT_VERSION = "2026.12.22.10";
+// Version: v2026.12.22.11
+const TVT_VERSION = "2026.12.22.11";
 
 const TVT_DOMAIN = "easy_alerts_tv";
 const tvtEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -114,7 +114,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
       : `<div class="hd"><div class="ht"><ha-icon icon="mdi:television-guide"></ha-icon><b>Easy Alerts TV: test</b>
           <span class="st ${this._busy ? "run" : ""}">${this._busy ? "Running…" : "Ready"}</span><span class="ver">v${tvtEsc(TVT_VERSION)}</span></div>
           ${this._stale ? `<div class="msg bad">This card is v${tvtEsc(TVT_VERSION)}; Easy Alerts TV is v${tvtEsc(this._stale)}. Clear the browser's cache (or the app's: Settings → Companion app → Debugging → Reset frontend cache), then reload.</div>` : ""}
-          <div class="hs">Pick the TV, tap a step, look at the TV, then Pass or Fail. Verdicts go to Easy Alerts TV → Activity → Tests.</div>
+          <div class="hs">Pick the TV, tap a step, look at the TV, then Pass or Fail. Verdicts go to the Easy Alerts page → TVs → Activity (Tests).</div>
           <div class="tvs">${s.tvs.length ? s.tvs.map((t) => `<button class="tvc ${t.entity === this._tv ? "on" : ""} ${t.online === false ? "off" : ""}" data-tv="${tvtEsc(t.entity)}" title="${tvtEsc(t.entity)}">
             <ha-icon icon="mdi:television"></ha-icon>${tvtEsc(t.name)}${t.online === false ? " (offline)" : ""}</button>`).join("")
             : `<span class="bad">No PiPup TVs found. Set them up in the PiPup integration.</span>`}</div>

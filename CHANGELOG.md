@@ -1,5 +1,14 @@
 # Changelog
 
+## v2026.12.22.11
+
+- **Its settings moved to the Easy Alerts & Popups page, TVs tab** (after Targets), drawn with that page's own parts,
+  so it looks exactly like the other tabs: the TVs as a list with their state chips, a switch and ▶ test; then
+  sections that fold (On the TVs now, Which alerts, How they look, On the TV, Activity, Needs). Its problems also
+  show on that page's Status tab.
+- Its own page and sidebar item are gone; Configure under Devices & services opens the TVs tab.
+- Needs Easy Alerts & Popups 2026.12.22.71 or later.
+
 ## v2026.12.22.10
 
 - **Test card: two camera steps,** to compare: 7. the live picture (MJPEG, as now, shown in a web view) and 8. the

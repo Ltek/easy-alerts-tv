@@ -20,7 +20,7 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 
 ## Needs
 
-- **Easy Alerts & Popups** 2026.12.22.69 or later.
+- **Easy Alerts & Popups** 2026.12.22.71 or later (its TVs tab).
 - **PiPup** (mhoogenbosch/ha-pipup) 2.2.0 or later, with the PiPup app on each TV and its TVs set up there. Buttons
   need the app 0.3.0 or later.
 
@@ -29,16 +29,23 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 1. HACS → ⋮ → Custom repositories → `https://github.com/Ltek/easy-alerts-tv`, type Integration. Install
    **Easy Alerts TV (Ltek)** and restart Home Assistant.
 2. Settings → Devices & services → Add integration → **Easy Alerts TV**.
-3. Open **Easy Alerts TV** in the sidebar, turn on your TVs on the **TVs** tab, and press ▶ to see a test popup.
+3. Open the **Easy Alerts & Popups** page, **TVs** tab, turn on your TVs and press ▶ to see a test popup.
 
-## The page
+## Its settings: the TVs tab
 
-| Tab | What's on it |
+Easy Alerts TV has no page of its own: it adds a **TVs** tab to the Easy Alerts & Popups page (after Targets), drawn in
+that page's look. Its Configure button under Devices & services opens that tab, and its problems (a TV offline, a
+missing PiPup permission, an app too old) show on the Status tab too.
+
+| Part of the tab | What's in it |
 |---|---|
-| Status | Problems, what it needs (Easy Alerts, PiPup) and what's on the TVs now. **Catch up now** shows what's on and closes what ended; **Close every popup** clears the TVs |
-| TVs | Every PiPup TV: online, screen, permissions, app version. A switch sends alerts to it; ▶ shows a test popup for 15 s |
-| Alerts | Which alerts (targets, lowest priority, notifications), how they look (label, style colour, camera, position, how long, with a sketch), the buttons and Snooze, and the sidebar item. Saved at once |
-| Activity | The last 200 things done: shown, closed, skipped and why, button presses, errors |
+| TVs | Every PiPup TV: online, screen, permissions, app version. A switch sends alerts to it; ▶ shows a test popup for 15 s. On the title row: Refresh, **Catch up now** (show what's on, close what ended) and **Close every popup** |
+| On the TVs now | What it put on the TVs, with ✕ to close one |
+| Which alerts | Targets, lowest priority, notifications |
+| How they look | Look (PiPup's popup or Easy Alerts' banner), label, style colour, camera, position, how long, with a sketch |
+| On the TV | Skip TVs whose screen is off, the buttons, how long Snooze lasts |
+| Activity | The last 200 things done: shown, closed, skipped and why, button presses, errors, test verdicts |
+| Needs | Easy Alerts & Popups and PiPup, and their versions |
 
 ## The test card
 
@@ -50,8 +57,8 @@ for administrators). Pick the TV, tap a step, look at the TV, then **Pass** or *
 on each to see whether the highlight stays on the buttons) · 9. Buttons (press them with the remote; the press shows on
 the card) · 10. Positions (all 9) · 11. Close the test popups · 12. Catch up.
 
-The test popups use the settings on the Alerts tab and never acknowledge or snooze a real alert. Each verdict goes
-into the page's **Activity** (Tests), and the latest show at the bottom of the card.
+The test popups use the settings on the TVs tab and never acknowledge or snooze a real alert. Each verdict goes
+into the TVs tab's **Activity** (Tests), and the latest show at the bottom of the card.
 
 ## What a TV shows
 
@@ -64,14 +71,14 @@ into the page's **Activity** (Tests), and the latest show at the bottom of the c
 It closes when the alert clears, or is acknowledged or snoozed anywhere. 30 seconds after Home Assistant starts, it
 catches up: popups whose alert ended meanwhile close, and alerts on now show.
 
-**Look** (Alerts tab): PiPup's own popup (above), or **Easy Alerts' banner**: the real banner, drawn by a small page
+**Look** (TVs tab → How they look): PiPup's own popup (above), or **Easy Alerts' banner**: the real banner, drawn by a small page
 with Easy Alerts' card code (the style's colours, design and animation), in a see-through PiPup web popup. Each
 banner's page has its own link, valid for 2 hours; the TV needs no login. Popups made of other cards still go as
 text, and an alert with a camera as PiPup's camera popup.
 
 ## When something doesn't show
 
-Look at the page's **Status** and **Activity** tabs: each skip says why (priority, target, screen off) and each error
+Look at the TVs tab (its problems and its **Activity**): each skip says why (priority, target, screen off) and each error
 is PiPup's own. Without its overlay permission a TV accepts popups and shows nothing: Status lists that. More detail:
 Settings → Devices & services → Easy Alerts TV → ⋮ → **Download diagnostics**.
 

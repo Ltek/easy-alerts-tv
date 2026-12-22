@@ -8,8 +8,8 @@ from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 
 from .bridge import Bridge
-from .const import CATCH_UP_DELAY, CONF_SIDEBAR, DEFAULTS, DOMAIN
-from .panel import async_add_test_card, async_register_panel, async_register_static, async_remove_panel
+from .const import CATCH_UP_DELAY, DOMAIN
+from .panel import async_add_tab, async_add_test_card, async_register_panel, async_register_static, async_remove_panel, async_remove_tab
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -30,7 +30,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception:  # noqa: BLE001 - no http (tests): banners go as PiPup popups
             pass
     await async_register_static(hass)
-    await async_register_panel(hass, bool({**DEFAULTS, **entry.options}[CONF_SIDEBAR]))
+    await async_register_panel(hass)
+    async_add_tab(hass)
     async_add_test_card(hass)
 
     # What's on now, onto the TVs (and what ended while Home Assistant was off, off them), once it has checked
@@ -54,4 +55,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     bridge.stop()
     hass.data.pop(DOMAIN, None)
     async_remove_panel(hass)
+    async_remove_tab(hass)
     return True

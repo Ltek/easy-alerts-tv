@@ -15,7 +15,7 @@ p = "custom_components/easy_alerts_tv/manifest.json"; m = json.load(open(p)); m[
 open(p, "w").write(json.dumps(m, indent=2) + "\n")
 p = "custom_components/easy_alerts_tv/const.py"; s = open(p).read()
 open(p, "w").write(re.sub(r'VERSION: Final = "[0-9.]+"', f'VERSION: Final = "{v}"', s))
-for f in ("easy-alerts-tv-panel.js", "easy-alerts-tv-test-card.js"):
+for f in ("easy-alerts-tv-panel.js", "easy-alerts-tv-test-card.js", "easy-alerts-tv-tab.js"):
     p = f"custom_components/easy_alerts_tv/frontend/{f}"; s = open(p).read()
     s = re.sub(r"^// Version: v[0-9.]+", f"// Version: v{v}", s, flags=re.M)
     open(p, "w").write(re.sub(r'^const TVT_VERSION = "[0-9.]+";', f'const TVT_VERSION = "{v}";', s, flags=re.M))

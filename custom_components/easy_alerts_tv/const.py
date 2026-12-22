@@ -3,19 +3,22 @@
 from typing import Final
 
 DOMAIN: Final = "easy_alerts_tv"
-VERSION: Final = "2026.12.22.10"
+VERSION: Final = "2026.12.22.11"
 
 EASY_ALERTS: Final = "easy_alerts"
 EVENT_ALERT: Final = "easy_alerts_alert"   # from Easy Alerts & Popups (2026.12.22.67 or later)
-EASY_ALERTS_MIN: Final = "2026.12.22.69"   # list_active, the popup's camera and the style's colour in the event
+EASY_ALERTS_MIN: Final = "2026.12.22.71"   # list_active, the popup's camera and the style's colour in the event
 PIPUP: Final = "pipup"
 EVENT_BUTTON: Final = "pipup_button"       # from ha-pipup: a button on a popup was pressed
 APP_BUTTONS: Final = "0.3.0"               # the PiPup app version that has buttons
 
-# The page (a sidebar panel, admins only)
+# Behind the integration's Configure: opens the TVs tab on the Easy Alerts & Popups page
 PANEL_URL_PATH: Final = "easy-alerts-tv"
 PANEL_FILE: Final = "easy-alerts-tv-panel.js"
 TEST_CARD_FILE: Final = "easy-alerts-tv-test-card.js"   # custom:easy-alerts-tv-test-card, on every dashboard
+TAB_FILE: Final = "easy-alerts-tv-tab.js"   # its tab (TVs) on the Easy Alerts & Popups page
+EASY_ALERTS_ADDONS: Final = "easy_alerts_addons"   # where Easy Alerts & Popups (2026.12.22.71+) finds its add-ons
+EASY_ALERTS_PAGE: Final = "/easy-alerts?tab=tvs"
 URL_BASE: Final = "/easy_alerts_tv_static"
 
 # Settings
@@ -43,7 +46,7 @@ EASY_ALERTS_CARD: Final = "/easy_alerts/easy-alert-card.js"  # Easy Alerts' card
 
 DEFAULTS: Final = {CONF_TVS: [], CONF_TARGETS: [], CONF_MIN_PRIORITY: "low", CONF_NOTIFICATIONS: True, CONF_LABEL: True,
                    CONF_COLORS: True, CONF_CAMERA: True, CONF_CAMERA_MODE: "mjpeg", CONF_POSITION: "", CONF_DURATION: 0,
-                   CONF_SKIP_OFF: True, CONF_BUTTONS: True, CONF_SNOOZE_MIN: 60, CONF_SIDEBAR: True,
+                   CONF_SKIP_OFF: True, CONF_BUTTONS: True, CONF_SNOOZE_MIN: 60, CONF_SIDEBAR: False,
                    CONF_LOOK: "pipup", CONF_BANNER_W: 720, CONF_BANNER_H: 200}
 PRIORITIES: Final = ["low", "info", "warning", "critical"]
 POSITIONS: Final = ["top_left", "top_center", "top_right", "center_left", "center", "center_right",

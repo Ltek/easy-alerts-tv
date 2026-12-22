@@ -83,13 +83,8 @@ async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         return
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     opts = {**DEFAULTS, **entry.options, **new}
-    sidebar_changed = bool(opts[CONF_SIDEBAR]) != bool({**DEFAULTS, **entry.options}[CONF_SIDEBAR])
     b.set_options(opts)
     hass.config_entries.async_update_entry(entry, options=opts)
-    if sidebar_changed:
-        from .panel import async_register_panel  # noqa: PLC0415
-
-        await async_register_panel(hass, bool(opts[CONF_SIDEBAR]))
     connection.send_result(msg["id"], state(hass))
 
 

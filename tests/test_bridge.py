@@ -394,3 +394,15 @@ async def test_every_popup_gets_the_modern_look(hass: HomeAssistant) -> None:
     await hass.data[DOMAIN].test(tv)
     for c in pipup:
         assert c.data["background_color"] == "#1c2333" and c.data["button_corner_radius"] == 14 and "urgency" not in c.data
+
+
+async def test_it_adds_its_tab_and_status_to_easy_alerts(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv", screen="on")
+    await _setup(hass, tvs=[tv, "binary_sensor.gone_popup"])
+    ad = hass.data["easy_alerts_addons"]["tv"]
+    assert (ad["tab"], ad["title"]) == ("tvs", "TVs") and ad["module"].startswith("/easy_alerts_tv_static/easy-alerts-tv-tab.js?v=")
+    found = ad["status"](hass)
+    assert any("gone from the PiPup integration" in f["text"] for f in found) and all(f["level"] == "problem" for f in found)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert "tv" not in hass.data["easy_alerts_addons"], "gone when it's removed"

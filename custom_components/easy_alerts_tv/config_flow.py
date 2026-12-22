@@ -1,4 +1,4 @@
-"""Add Easy Alerts TV (one entry). Its settings are on its own page (the sidebar, or the entry's Configure)."""
+"""Add Easy Alerts TV (one entry). Its settings are on the Easy Alerts & Popups page, TVs tab."""
 
 from __future__ import annotations
 

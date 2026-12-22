@@ -3,11 +3,11 @@
     "step": {
       "user": {
         "title": "Easy Alerts TV",
-        "description": "Shows Easy Alerts & Popups' alerts as popups on Android TVs, through the PiPup integration (mhoogenbosch/ha-pipup). After adding it, open Easy Alerts TV in the sidebar to choose the TVs."
+        "description": "Shows Easy Alerts & Popups' alerts as popups on Android TVs, through the PiPup integration (mhoogenbosch/ha-pipup). After adding it, open the Easy Alerts & Popups page, TVs tab, to choose the TVs."
       }
     },
     "abort": {
-      "single_instance_allowed": "Easy Alerts TV is already set up. Its settings are on its page (Easy Alerts TV in the sidebar)."
+      "single_instance_allowed": "Easy Alerts TV is already set up. Its settings are on the Easy Alerts & Popups page, TVs tab."
     }
   }
 }
