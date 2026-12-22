@@ -354,10 +354,13 @@ async def test_banner_buttons_get_the_modern_look(hass: HomeAssistant) -> None:
     pipup, _ = await _setup(hass, tvs=[tv], look="banner")
     await _fire(hass, "easy_alerts_alert", LEAK)  # critical, no style colour
     d = pipup[-1].data
+    from custom_components.easy_alerts_tv.bridge import _mix  # noqa: PLC0415
+
     assert (d["button_color"], d["button_text_color"], d["button_border_color"], d["button_focus_color"], d["button_corner_radius"]) \
-        == ("#1c2333", "#e8eaed", "#f44336", "#f44336", 14)
+        == (_mix("#f44336", "#1c2333", .12), "#e8eaed", _mix("#f44336", "#1c2333", .35), _mix("#f44336", "#1c2333", .55), 14)
+    assert _mix("#ffffff", "#000000", .5) == "#808080" and _mix("#f44336", "#1c2333", 1) == "#f44336"
     await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "k2", "color": "#00bcd4"})
-    assert pipup[-1].data["button_focus_color"] == "#00bcd4", "the style's colour"
+    assert pipup[-1].data["button_focus_color"] == _mix("#00bcd4", "#1c2333", .55), "the style's colour"
     from custom_components.easy_alerts_tv.bridge import BANNER_LOOK_NAMES  # noqa: PLC0415
 
     assert BANNER_LOOK_NAMES["d:soft"] == "Info (no animation)" and "soft" not in "".join(BANNER_LOOK_NAMES.values()).lower()

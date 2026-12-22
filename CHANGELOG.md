@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.22.8
+
+- **Softer TV buttons** (Look: Easy Alerts' banner): the alert's colour is blended into the banner's dark card
+  instead of used at full strength: a faint tint for the button, a dimmer border, and a mid tone (not the bright
+  colour) for the selected one.
+
 ## v2026.12.22.7
 
 - **Its own icon:** in the integration's brand folder (shown under Devices & services, icon.png and icon@2x.png), at

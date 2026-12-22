@@ -30,6 +30,15 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 # The modern designs' colours by priority (Easy Alerts' designs: info 3,169,244, warning 255,152,0, critical 244,67,54)
 _ACCENT = {"critical": "#f44336", "warning": "#ff9800", "info": "#03a9f4", "low": "#9e9e9e"}
+_CARD = "#1c2333"  # the modern banners' card
+
+
+def _mix(c: str, base: str, t: float) -> str:
+    """c blended over base (t = how much of c): PiPup takes only solid colours, so a soft tint is mixed here."""
+    a, b = [tuple(int(x[i:i + 2], 16) for i in (1, 3, 5)) for x in (c[:7], base)]
+    return "#" + "".join(f"{round(b[i] + (a[i] - b[i]) * t):02x}" for i in range(3))
+
+
 _URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
 _HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
@@ -247,8 +256,8 @@ class Bridge:
                 if "buttons" in out:  # PiPup's buttons in the modern banners' look: their dark card, rounded, the accent
                     acc = pipup_color(d.get("color")) if o[CONF_COLORS] else None
                     acc = acc or _ACCENT.get(str(d.get("priority")), _ACCENT["info"])
-                    out.update(button_color="#1c2333", button_text_color="#e8eaed", button_border_color=acc,
-                               button_focus_color=acc, button_corner_radius=14)
+                    out.update(button_color=_mix(acc, _CARD, .12), button_text_color="#e8eaed", button_border_color=_mix(acc, _CARD, .35),
+                               button_focus_color=_mix(acc, _CARD, .55), button_corner_radius=14)
         return out
 
     def base_url(self) -> str | None:

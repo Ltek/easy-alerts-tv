@@ -1,7 +1,7 @@
 // Easy Alerts TV: the test card (custom:easy-alerts-tv-test-card). Added to every dashboard by the integration.
 // One row per step: tap it to run it on the chosen TV; Pass / Fail on the right say how it looked. Each verdict goes
 // into Easy Alerts TV's activity (its page → Activity → Tests), and the last ones show at the bottom.
-// Version: v2026.12.22.7
+// Version: v2026.12.22.8
 
 const TVT_DOMAIN = "easy_alerts_tv";
 const tvtEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
