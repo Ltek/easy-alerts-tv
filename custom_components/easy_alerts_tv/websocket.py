@@ -32,7 +32,7 @@ OPTIONS_SCHEMA = vol.Schema({
 })
 
 
-from .bridge import BANNER_LOOKS  # noqa: E402
+from .bridge import BANNER_LOOK_NAMES, BANNER_LOOKS  # noqa: E402
 
 
 def _bridge(hass: HomeAssistant):
@@ -52,7 +52,7 @@ def state(hass: HomeAssistant) -> dict[str, Any]:
     b = _bridge(hass)
     hub = hass.data.get(EASY_ALERTS)
     tvs = sorted({*b.popup_sensors(), *b.opts[CONF_TVS]})
-    return {"version": VERSION, "options": b.opts, "defaults": DEFAULTS, "positions": POSITIONS, "camera_modes": CAMERA_MODES, "banner_looks": BANNER_LOOKS,
+    return {"version": VERSION, "options": b.opts, "defaults": DEFAULTS, "positions": POSITIONS, "camera_modes": CAMERA_MODES, "banner_looks": BANNER_LOOKS, "banner_look_names": BANNER_LOOK_NAMES,
             "tvs": [b.health(t) for t in tvs], "targets": sorted(getattr(hub, "targets", None) or {}),
             "shown": [{"popup_id": k, **v} for k, v in reversed(list(b.shown.items()))], "log": list(b.log),
             "checks": b.checks(), "problems": b.problems(), "rev": b.version}

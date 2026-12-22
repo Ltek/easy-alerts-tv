@@ -28,6 +28,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+# The modern designs' colours by priority (Easy Alerts' designs: info 3,169,244, warning 255,152,0, critical 244,67,54)
+_ACCENT = {"critical": "#f44336", "warning": "#ff9800", "info": "#03a9f4", "low": "#9e9e9e"}
 _URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
 _HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
@@ -53,6 +55,7 @@ SAMPLES: dict[str, dict[str, Any]] = {
 # The test card's banner looks: modern designs (d:<id>, as the Styles tab's Modern ones), and one classic to compare
 BANNER_LOOKS = ["d:info", "d:doorbell", "d:water-leak", "d:fire", "d:alarm-triggered", "d:toxic", "d:nuclear",
                 "d:washing-machine-drum", "d:soft", "info"]
+BANNER_LOOK_NAMES = {"d:info": "Info", "d:doorbell": "Doorbell", "d:water-leak": "Water leak", "d:fire": "Fire", "d:alarm-triggered": "Alarm triggered", "d:toxic": "Toxic", "d:nuclear": "Nuclear", "d:washing-machine-drum": "Washing machine (drum)", "d:soft": "Info (no animation)", "info": "Classic: Info"}
 _LOOK_PRIO = {"d:doorbell": "critical", "d:water-leak": "critical", "d:fire": "critical", "d:alarm-triggered": "critical",
               "d:toxic": "critical", "d:nuclear": "critical"}
 
@@ -241,6 +244,11 @@ class Bridge:
                     out.pop(k, None)
                 out.update(web_url=url, transparent=True, media_width=int(o[CONF_BANNER_W]), media_height=int(o[CONF_BANNER_H]),
                            background_color="#00000000", padding=0, border_width=0, media_full_bleed=True)
+                if "buttons" in out:  # PiPup's buttons in the modern banners' look: their dark card, rounded, the accent
+                    acc = pipup_color(d.get("color")) if o[CONF_COLORS] else None
+                    acc = acc or _ACCENT.get(str(d.get("priority")), _ACCENT["info"])
+                    out.update(button_color="#1c2333", button_text_color="#e8eaed", button_border_color=acc,
+                               button_focus_color=acc, button_corner_radius=14)
         return out
 
     def base_url(self) -> str | None:
@@ -398,9 +406,8 @@ class Bridge:
             d["message"] = f"Position: {position.replace('_', ' ')}"
         if kind == "banner":  # Easy Alerts' own banner, whatever the Look setting, in a preset style
             look = look if look in BANNER_LOOKS else BANNER_LOOKS[0]
-            name = look.removeprefix("d:").replace("-", " ")
             d.update(force_look="banner", style_def={"look": look}, label="Test", priority=_LOOK_PRIO.get(look, "info"),
-                     message=f"Easy Alerts banner: {name}" + ("" if look.startswith("d:") else " (classic)"))
+                     message=f"Easy Alerts banner: {BANNER_LOOK_NAMES.get(look, look)}")
         pid = f"{TEST_ID}-{kind}"
         data = {**self.payload(d, pid), "duration": 4 if kind == "position" else 30}
         if kind == "camera":  # a sample shows its camera whatever the Camera setting

@@ -3,7 +3,7 @@
 from typing import Final
 
 DOMAIN: Final = "easy_alerts_tv"
-VERSION: Final = "2026.12.22.5"
+VERSION: Final = "2026.12.22.6"
 
 EASY_ALERTS: Final = "easy_alerts"
 EVENT_ALERT: Final = "easy_alerts_alert"   # from Easy Alerts & Popups (2026.12.22.67 or later)

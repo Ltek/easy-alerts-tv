@@ -1,5 +1,13 @@
 # Changelog
 
+## v2026.12.22.6
+
+- **The TV's buttons in the modern look** (Look: Easy Alerts' banner): Acknowledge and Snooze under the banner get
+  the modern banners' dark card, rounded corners and the alert's colour (its style's, else its priority's) for their
+  border and the focused one. Needs the PiPup app 0.28.0 or later; an older app keeps its own buttons.
+- **Test card, step 2:** the looks are shown by their names, as on the Styles tab, under "a modern design (or the
+  classic one, to compare)". The design called soft in the code shows as Info (no animation).
+
 ## v2026.12.22.5
 
 - **Test card, step 2 uses the modern designs** (as the Styles tab's Modern ones): info, doorbell, water leak, fire,

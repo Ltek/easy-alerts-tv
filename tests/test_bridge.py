@@ -343,3 +343,28 @@ async def test_the_test_banner_uses_modern_designs(hass: HomeAssistant) -> None:
     assert page["def"] == {"look": "d:water-leak"} and page["banner"]["priority"] == "critical" and "web_url" in pipup[-1].data
     await b.sample(tv, "banner", look="nope")
     assert list(b.pages.pages.values())[-1]["def"] == {"look": BANNER_LOOKS[0]}
+
+
+async def test_banner_buttons_get_the_modern_look(hass: HomeAssistant) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.internal_url = "http://192.168.1.10:8123"
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv], look="banner")
+    await _fire(hass, "easy_alerts_alert", LEAK)  # critical, no style colour
+    d = pipup[-1].data
+    assert (d["button_color"], d["button_text_color"], d["button_border_color"], d["button_focus_color"], d["button_corner_radius"]) \
+        == ("#1c2333", "#e8eaed", "#f44336", "#f44336", 14)
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "k2", "color": "#00bcd4"})
+    assert pipup[-1].data["button_focus_color"] == "#00bcd4", "the style's colour"
+    from custom_components.easy_alerts_tv.bridge import BANNER_LOOK_NAMES  # noqa: PLC0415
+
+    assert BANNER_LOOK_NAMES["d:soft"] == "Info (no animation)" and "soft" not in "".join(BANNER_LOOK_NAMES.values()).lower()
+
+
+async def test_pipup_look_buttons_stay_pipups(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv])
+    await _fire(hass, "easy_alerts_alert", LEAK)
+    assert not any(k.startswith("button_") for k in pipup[-1].data)
