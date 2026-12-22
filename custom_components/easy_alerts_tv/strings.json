@@ -3,68 +3,11 @@
     "step": {
       "user": {
         "title": "Easy Alerts TV",
-        "description": "Shows Easy Alerts & Popups' alerts as popups on Android TVs, through the PiPup integration (mhoogenbosch/ha-pipup). After adding it, choose the TVs under Configure."
+        "description": "Shows Easy Alerts & Popups' alerts as popups on Android TVs, through the PiPup integration (mhoogenbosch/ha-pipup). After adding it, open Easy Alerts TV in the sidebar to choose the TVs."
       }
     },
     "abort": {
-      "single_instance_allowed": "Easy Alerts TV is already set up. Use Configure to change it."
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Easy Alerts TV",
-        "description": "PiPup TVs found: {count}. An alert starts → a popup on each TV; it clears, is acknowledged or snoozed → the popup closes.",
-        "data": {
-          "tvs": "TVs",
-          "targets": "Only the alerts of these targets",
-          "min_priority": "Lowest priority shown",
-          "notifications": "Notifications too",
-          "position": "Position",
-          "duration": "How long (s)",
-          "skip_off": "Skip TVs whose screen is off",
-          "buttons": "Acknowledge and Snooze buttons",
-          "snooze_minutes": "Snooze for (min)"
-        },
-        "data_description": {
-          "tvs": "Each TV's Popup sensor, from the PiPup integration.",
-          "targets": "Easy Alerts targets (the Targets tab). Empty: every alert.",
-          "min_priority": "Alerts below this aren't sent to the TVs.",
-          "notifications": "Alerts that watch notifications (their title, then their message).",
-          "position": "Where on the screen. The TV's own default: as set in the PiPup integration.",
-          "duration": "0: until the alert clears, is acknowledged or snoozed.",
-          "skip_off": "Uses the TV's Screen sensor. Off: a TV in standby still gets it (and shows nothing).",
-          "buttons": "Pressed with the remote: acknowledges or snoozes the alert on every screen and TV.",
-          "snooze_minutes": "How long the Snooze button snoozes."
-        }
-      }
-    },
-    "error": {
-      "not_a_tv": "Choose the TVs' Popup sensors (binary_sensor.<tv>_popup), from the PiPup integration."
-    }
-  },
-  "selector": {
-    "priority": {
-      "options": {
-        "low": "Low (everything)",
-        "info": "Info",
-        "warning": "Warning",
-        "critical": "Critical"
-      }
-    },
-    "position": {
-      "options": {
-        "default": "The TV's own default",
-        "top_left": "Top left",
-        "top_center": "Top center",
-        "top_right": "Top right",
-        "center_left": "Center left",
-        "center": "Center",
-        "center_right": "Center right",
-        "bottom_left": "Bottom left",
-        "bottom_center": "Bottom center",
-        "bottom_right": "Bottom right"
-      }
+      "single_instance_allowed": "Easy Alerts TV is already set up. Its settings are on its page (Easy Alerts TV in the sidebar)."
     }
   }
 }

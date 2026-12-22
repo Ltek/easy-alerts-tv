@@ -1,5 +1,21 @@
 # Changelog
 
+## v2026.12.22.2
+
+- **Its own page**, Easy Alerts TV in the sidebar (admins only; also opened from the integration's entry):
+  - **Status:** problems (a TV offline, a missing PiPup permission, an app too old for buttons, Easy Alerts too old),
+    what each needs, and what's on the TVs now, with ✕ to close one; Catch up now and Close every popup.
+  - **TVs:** every PiPup TV with its state (online, screen, permissions, app version and updates), a switch to send
+    alerts to it, and ▶ for a test popup.
+  - **Alerts:** which alerts (targets, lowest priority, notifications), how they look (label, style colour, camera,
+    position, how long) with a sketch of a TV popup, the buttons and Snooze, and the sidebar item. Saved at once.
+  - **Activity:** the last 200 things done, filtered by shown, skipped and errors. Kept across restarts.
+- **The look:** the alert's label before its message, the style's colour as the border, and for an alert that opens
+  a popup with a camera (the doorbell), that camera live on the TV.
+- **Catch up:** 30 s after Home Assistant starts, popups whose alert ended meanwhile close and alerts on now show.
+- What's on the TVs is kept across restarts, so they still close when their alert ends.
+- The settings moved from Configure to the page. Needs Easy Alerts & Popups 2026.12.22.68 or later.
+
 ## v2026.12.22.1
 
 - First build. An Easy Alerts & Popups alert starts → a PiPup popup on each chosen TV, with its banner's words

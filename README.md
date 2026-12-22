@@ -16,8 +16,7 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 
 ## Needs
 
-- **Easy Alerts & Popups** 2026.12.22.67 or later (it fires `easy_alerts_alert` and has `easy_alerts.acknowledge`
-  / `easy_alerts.snooze`).
+- **Easy Alerts & Popups** 2026.12.22.68 or later.
 - **PiPup** (mhoogenbosch/ha-pipup) 2.2.0 or later, with the PiPup app on each TV and its TVs set up there. Buttons
   need the app 0.3.0 or later.
 
@@ -26,32 +25,35 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 1. HACS → ⋮ → Custom repositories → `https://github.com/Ltek/easy-alerts-tv`, type Integration. Install
    **Easy Alerts TV (Ltek)** and restart Home Assistant.
 2. Settings → Devices & services → Add integration → **Easy Alerts TV**.
-3. **Configure** it:
+3. Open **Easy Alerts TV** in the sidebar, turn on your TVs on the **TVs** tab, and press ▶ to see a test popup.
 
-| Setting | What it does |
+## The page
+
+| Tab | What's on it |
 |---|---|
-| TVs | Each TV's **Popup** sensor from the PiPup integration (`binary_sensor.<tv>_popup`) |
-| Only the alerts of these targets | Easy Alerts targets (its Targets tab). Empty: every alert |
-| Lowest priority shown | Alerts below it don't go to the TVs (Low: everything) |
-| Notifications too | Alerts that watch notifications |
-| Position | Where on the screen; the TV's own default is the one set in PiPup |
-| How long | Seconds; 0 keeps it until the alert clears, is acknowledged or snoozed |
-| Skip TVs whose screen is off | Uses the TV's Screen sensor from PiPup |
-| Acknowledge and Snooze buttons | On the popup |
-| Snooze for | How long Snooze lasts |
+| Status | Problems, what it needs (Easy Alerts, PiPup) and what's on the TVs now. **Catch up now** shows what's on and closes what ended; **Close every popup** clears the TVs |
+| TVs | Every PiPup TV: online, screen, permissions, app version. A switch sends alerts to it; ▶ shows a test popup for 15 s |
+| Alerts | Which alerts (targets, lowest priority, notifications), how they look (label, style colour, camera, position, how long, with a sketch), the buttons and Snooze, and the sidebar item. Saved at once |
+| Activity | The last 200 things done: shown, closed, skipped and why, button presses, errors |
 
-## What it doesn't do (yet)
+## What a TV shows
 
-- The style's design and animation, its colours and its label: a TV gets a plain PiPup popup with the priority's
-  border.
-- Popups made of Home Assistant cards (such as a doorbell view): the alert goes as text.
+- The alert's message as the title, with its label before it ("Leak · Sink: water!"), and the line under it; for a
+  notification its title, then its message.
+- A border in the style's colour, or the priority's (info, warning, critical).
+- For an alert that opens a popup with a camera (such as the doorbell), that camera live.
+- **Acknowledge** and **Snooze**, with the remote: done on every screen and TV.
+
+It closes when the alert clears, or is acknowledged or snoozed anywhere. 30 seconds after Home Assistant starts, it
+catches up: popups whose alert ended meanwhile close, and alerts on now show.
+
+Not on a TV: the style's design and animation, and popups made of other cards (those go as text).
 
 ## When something doesn't show
 
-Settings → Devices & services → Easy Alerts TV → ⋮ → **Download diagnostics**. Its `log` lists the last 100 things
-done: what was shown on which TV, what was skipped and why (priority, target, screen off), and every error from
-PiPup. Also check the TV's **Permission problem** sensor in the PiPup integration: without its overlay permission a
-TV accepts popups and shows nothing.
+Look at the page's **Status** and **Activity** tabs: each skip says why (priority, target, screen off) and each error
+is PiPup's own. Without its overlay permission a TV accepts popups and shows nothing: Status lists that. More detail:
+Settings → Devices & services → Easy Alerts TV → ⋮ → **Download diagnostics**.
 
 ## Events and actions it uses
 

@@ -32,13 +32,19 @@ def _tv(hass: HomeAssistant, name: str, screen: str = "on") -> str:
     return pop.entity_id
 
 
+ACTIVE: list[dict[str, Any]] = []
+
+
 async def _setup(hass: HomeAssistant, **opts: Any) -> tuple[list[ServiceCall], list[ServiceCall]]:
+    from homeassistant.core import SupportsResponse  # noqa: PLC0415
+
     pipup: list[ServiceCall] = []
     ea: list[ServiceCall] = []
     for s in ("show", "dismiss"):
         hass.services.async_register("pipup", s, pipup.append)
     for s in ("acknowledge", "snooze"):
         hass.services.async_register("easy_alerts", s, ea.append)
+    hass.services.async_register("easy_alerts", "list_active", lambda c: {"active": list(ACTIVE)}, supports_response=SupportsResponse.ONLY)
     e = MockConfigEntry(domain=DOMAIN, title="Easy Alerts TV", options=opts)
     e.add_to_hass(hass)
     assert await hass.config_entries.async_setup(e.entry_id)
@@ -59,7 +65,7 @@ async def test_an_alert_shows_on_each_tv_and_closes_when_it_clears(hass: HomeAss
     assert [c.data["entity_id"] for c in shows] == [lr, br]
     d = shows[0].data
     pid = popup_id("leak", LEAK["key"])
-    assert (d["popup_id"], d["title"], d["message"], d["urgency"], d["duration"]) == (pid, "Sink: water!", "Check under the sink", "critical", 0)
+    assert (d["popup_id"], d["title"], d["message"], d["urgency"], d["duration"]) == (pid, "Leak · Sink: water!", "Check under the sink", "critical", 0)
     assert [b["id"] for b in d["buttons"]] == ["ack", "snooze"] and d["buttons"][1]["label"] == "Snooze 1 h"
     assert "position" not in d, "the TV's own default"
     await _fire(hass, "easy_alerts_alert", {**LEAK, "state": "cleared"})
@@ -115,27 +121,137 @@ async def test_no_pipup_logs_and_keeps_going(hass: HomeAssistant) -> None:
     from custom_components.easy_alerts_tv.diagnostics import async_get_config_entry_diagnostics  # noqa: PLC0415
 
     diag = await async_get_config_entry_diagnostics(hass, e)
-    assert diag["pipup_show"] is False and "PiPup not installed" in diag["log"][0]["error"]
-
-
-async def test_options_flow_only_takes_pipup_popup_sensors(hass: HomeAssistant) -> None:
-    tv = _tv(hass, "tv")
-    await _setup(hass)
-    entry = hass.config_entries.async_entries(DOMAIN)[0]
-    r = await hass.config_entries.options.async_init(entry.entry_id)
-    assert r["description_placeholders"] == {"count": "1"}
-    base = {"min_priority": "low", "notifications": True, "position": "default", "duration": 0, "skip_off": True,
-            "buttons": True, "snooze_minutes": 60, "targets": []}
-    import pytest  # noqa: PLC0415
-    from homeassistant.data_entry_flow import InvalidData  # noqa: PLC0415
-
-    with pytest.raises(InvalidData):  # the picker offers only the Popup sensors
-        await hass.config_entries.options.async_configure(r["flow_id"], {**base, "tvs": ["binary_sensor.tv_screen"]})
-    r = await hass.config_entries.options.async_configure(r["flow_id"], {**base, "tvs": [tv]})
-    assert r["type"] == "create_entry" and r["data"]["tvs"] == [tv] and r["data"]["position"] == ""
+    assert diag["checks"]["pipup"] is False and "PiPup not installed" in diag["log"][0]["error"]
 
 
 async def test_user_flow_once(hass: HomeAssistant) -> None:
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
     assert r["type"] == "create_entry" and r["options"]["tvs"] == []
+
+
+async def test_the_look_label_colour_and_camera(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv])
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "color": "#00bcd4", "camera": "camera.front", "label": "sink"})
+    d = pipup[-1].data
+    assert d["title"] == "Sink: water!", "a label already in the message isn't repeated"
+    assert (d["border_color"], d["camera_entity"], d["camera_mode"]) == ("#00bcd4", "camera.front", "mjpeg")
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "k2", "color": "url(x)", "camera": "light.x"})
+    d = pipup[-1].data
+    assert "border_color" not in d and "camera_entity" not in d, "only a colour, only a camera"
+
+
+async def test_the_look_settings_off(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv], label=False, colors=False, camera=False, buttons=False, camera_mode="stream")
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "color": "#00bcd4", "camera": "camera.front"})
+    d = pipup[-1].data
+    assert d["title"] == "Sink: water!" and not {"border_color", "camera_entity", "buttons"} & set(d)
+
+
+async def test_catch_up_closes_what_ended_and_shows_what_is_on(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv])
+    await _fire(hass, "easy_alerts_alert", LEAK)  # shown, then Home Assistant restarts and the leak ends meanwhile
+    b = hass.data[DOMAIN]
+    ACTIVE[:] = [{**LEAK, "state": "active", "alert": "door", "name": "Door", "key": "door-key", "message": "Door open", "priority": "warning"}]
+    try:
+        res = await b.sync()
+    finally:
+        ACTIVE.clear()
+    assert res == {"closed": 1, "shown": 1}
+    assert [c.service for c in pipup] == ["show", "dismiss", "show"] and pipup[-1].data["title"] == "Leak · Door open"
+    assert list(b.shown) == [popup_id("door", "door-key")]
+
+
+async def test_shown_popups_and_the_log_survive_a_restart(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    tv = _tv(hass, "tv")
+    await _setup(hass, tvs=[tv])
+    await _fire(hass, "easy_alerts_alert", LEAK)
+    b = hass.data[DOMAIN]
+    await b._store.async_save({"shown": b.shown, "log": list(b.log)})  # noqa: SLF001
+    from custom_components.easy_alerts_tv.bridge import Bridge  # noqa: PLC0415
+
+    again = Bridge(hass, {"tvs": [tv]})
+    await again.async_load()
+    assert list(again.shown) == [popup_id("leak", LEAK["key"])] and again.log[0]["what"] == "shown"
+
+
+async def test_the_test_popup_and_its_ok_button(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "tv")
+    pipup, ea = await _setup(hass, tvs=[tv])
+    b = hass.data[DOMAIN]
+    assert await b.test(tv) is None
+    d = pipup[-1].data
+    assert (d["popup_id"], d["duration"], d["buttons"]) == ("ea-test", 15, [{"id": "ok", "label": "OK"}])
+    await _fire(hass, "pipup_button", {"popup_id": "ea-test", "button": "ok", "device_name": "Living room"})
+    assert pipup[-1].service == "dismiss" and ea == [] and "it works" in b.log[0]["why"]
+
+
+async def test_health_and_problems(hass: HomeAssistant) -> None:
+    tv = _tv(hass, "living_room")
+    reg = er.async_get(hass)
+    dev = reg.async_get(tv).device_id
+    ce = reg.async_get(tv).config_entry_id
+    for key, state, attrs in (("connectivity", "off", {}), ("permissions", "on", {}),
+                              ("app_update", "on", {"installed_version": "0.2.9", "latest_version": "1.2.0"})):
+        dom = "update" if key == "app_update" else "binary_sensor"
+        e = reg.async_get_or_create(dom, "pipup", f"lr_{key}", device_id=dev, config_entry=hass.config_entries.async_get_entry(ce),
+                                    suggested_object_id=f"living_room_{key}", translation_key=key)
+        hass.states.async_set(e.entity_id, state, attrs)
+    await _setup(hass, tvs=[tv, "binary_sensor.gone_popup"])
+    b = hass.data[DOMAIN]
+    h = b.health(tv)
+    assert (h["name"], h["online"], h["screen"], h["permission_problem"], h["app"], h["update"]) == ("living_room", False, "on", True, "0.2.9", True)
+    assert len(h["problems"]) == 3, h["problems"]
+    assert b.health("binary_sensor.gone_popup")["problems"] == ["This TV is gone from the PiPup integration"]
+    whats = [p["what"] for p in b.problems()]
+    assert "Easy Alerts & Popups isn't set up" in whats and sum("living_room:" in w for w in whats) == 3
+
+
+async def test_the_pages_commands(hass: HomeAssistant, hass_ws_client) -> None:
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass)
+    c = await hass_ws_client(hass)
+    await c.send_json_auto_id({"type": f"{DOMAIN}/state"})
+    r = (await c.receive_json())["result"]
+    assert [t["entity"] for t in r["tvs"]] == [tv] and r["options"]["tvs"] == [] and r["checks"]["pipup"] is True
+    await c.send_json_auto_id({"type": f"{DOMAIN}/save", "options": {"tvs": [tv], "duration": 30, "position": "top_right"}})
+    r = (await c.receive_json())["result"]
+    assert r["options"]["tvs"] == [tv] and r["options"]["duration"] == 30
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert entry.options["tvs"] == [tv] and entry.options["position"] == "top_right", "kept in the entry"
+    await c.send_json_auto_id({"type": f"{DOMAIN}/save", "options": {"duration": 99999}})
+    assert (await c.receive_json())["error"]["code"] == "invalid"
+    await _fire(hass, "easy_alerts_alert", LEAK)
+    assert pipup[-1].data["position"] == "top_right" and pipup[-1].data["duration"] == 30, "a save applies at once"
+    await c.send_json_auto_id({"type": f"{DOMAIN}/state"})
+    r = (await c.receive_json())["result"]
+    assert r["shown"][0]["name"] == "Leak" and r["log"][0]["what"] == "shown"
+    await c.send_json_auto_id({"type": f"{DOMAIN}/close"})
+    r = (await c.receive_json())["result"]
+    assert r["closed"] == 1 and r["state"]["shown"] == [] and pipup[-1].service == "dismiss"
+    await c.send_json_auto_id({"type": f"{DOMAIN}/test", "tv": tv})
+    assert (await c.receive_json())["result"]["error"] is None
+    await c.send_json_auto_id({"type": f"{DOMAIN}/sync"})
+    assert (await c.receive_json())["result"]["shown"] == 0
+    await c.send_json_auto_id({"type": f"{DOMAIN}/clear_log"})
+    assert (await c.receive_json())["result"]["log"] == []
+
+
+async def test_the_page_is_for_admins_only(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    await _setup(hass)
+    c = await hass_ws_client(hass, hass_read_only_access_token)
+    await c.send_json_auto_id({"type": f"{DOMAIN}/state"})
+    assert (await c.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def _tick(hass: HomeAssistant, seconds: float = 1) -> None:
+    from datetime import timedelta  # noqa: PLC0415
+
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed  # noqa: PLC0415
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done()

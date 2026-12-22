@@ -3,18 +3,40 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 
 from .bridge import Bridge
-from .const import DOMAIN
+from .const import CATCH_UP_DELAY, CONF_SIDEBAR, DEFAULTS, DOMAIN
+from .panel import async_register_panel, async_register_static, async_remove_panel
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    from . import websocket  # noqa: PLC0415
+
     bridge = Bridge(hass, dict(entry.options))
+    await bridge.async_load()
     bridge.start()
     hass.data[DOMAIN] = bridge
     entry.runtime_data = bridge
-    entry.async_on_unload(entry.add_update_listener(_reload))
+    websocket.async_register(hass)
+    await async_register_static(hass)
+    await async_register_panel(hass, bool({**DEFAULTS, **entry.options}[CONF_SIDEBAR]))
+
+    # What's on now, onto the TVs (and what ended while Home Assistant was off, off them), once it has checked
+    @callback
+    def _later(_now=None) -> None:
+        hass.async_create_task(bridge.sync())
+
+    @callback
+    def _started(_event=None) -> None:
+        entry.async_on_unload(async_call_later(hass, CATCH_UP_DELAY, _later))
+
+    if hass.state is CoreState.running:
+        _started()
+    else:
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
     return True
 
 
@@ -22,8 +44,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     bridge: Bridge = entry.runtime_data
     bridge.stop()
     hass.data.pop(DOMAIN, None)
+    async_remove_panel(hass)
     return True
-
-
-async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)

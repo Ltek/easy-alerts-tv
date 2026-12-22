@@ -1,8 +1,10 @@
 """The bridge: an Easy Alerts alert starts → a PiPup popup on each chosen TV; it clears, is acknowledged or snoozed →
 the popup closes. The popup's buttons acknowledge or snooze the alert everywhere (Easy Alerts' own actions).
 
-Only public interfaces on both sides: Easy Alerts' event easy_alerts_alert and actions easy_alerts.acknowledge /
-.snooze; ha-pipup's actions pipup.show / pipup.dismiss and its event pipup_button. Nothing is imported from either.
+Only public interfaces on both sides: Easy Alerts' event easy_alerts_alert and actions easy_alerts.acknowledge,
+.snooze and .list_active; ha-pipup's actions pipup.show / pipup.dismiss, its event pipup_button and its entities (a
+TV's Popup, Screen, Connectivity, Permission problem sensors and its app update entity, found by their translation
+keys on the TV's device). Nothing is imported from either.
 """
 
 from __future__ import annotations
@@ -10,19 +12,24 @@ from __future__ import annotations
 from collections import deque
 import hashlib
 import logging
+import re
 import time
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.storage import Store
 
 from .const import (
-    CONF_BUTTONS, CONF_DURATION, CONF_MIN_PRIORITY, CONF_NOTIFICATIONS, CONF_POSITION, CONF_SKIP_OFF, CONF_SNOOZE_MIN,
-    CONF_TARGETS, CONF_TVS, DEFAULTS, EASY_ALERTS, EVENT_ALERT, EVENT_BUTTON, LOG_KEPT, PIPUP, PRIORITIES,
+    APP_BUTTONS, CAMERA_MODES, CONF_BUTTONS, CONF_CAMERA, CONF_CAMERA_MODE, CONF_COLORS, CONF_DURATION, CONF_LABEL,
+    CONF_MIN_PRIORITY, CONF_NOTIFICATIONS, CONF_POSITION, CONF_SKIP_OFF, CONF_SNOOZE_MIN, CONF_TARGETS, CONF_TVS,
+    DEFAULTS, DOMAIN, EASY_ALERTS, EASY_ALERTS_MIN, EVENT_ALERT, EVENT_BUTTON, LOG_KEPT, PIPUP, PRIORITIES, SHOWN_KEPT,
 )
 
 _LOGGER = logging.getLogger(__name__)
 _URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
+_COLOR = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$")
+TEST_ID = "ea-test"
 
 
 def popup_id(alert: str, key: str) -> str:
@@ -30,14 +37,33 @@ def popup_id(alert: str, key: str) -> str:
     return "ea-" + hashlib.sha1(f"{alert}|{key}".encode()).hexdigest()[:16]  # noqa: S324 - an id, not security
 
 
+def version_tuple(v: Any) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", str(v or ""))[:4])
+
+
+def _dur(m: int) -> str:
+    return f"{m // 60} h" if m % 60 == 0 else f"{m} min"
+
+
 class Bridge:
     def __init__(self, hass: HomeAssistant, options: dict[str, Any]) -> None:
         self.hass = hass
         self.opts = {**DEFAULTS, **(options or {})}
-        self.shown: dict[str, dict[str, Any]] = {}  # popup id → {alert, entity, name, tvs}
+        self.shown: dict[str, dict[str, Any]] = {}  # popup id → {alert, entity, name, title, tvs, t}
         self.log: deque[dict[str, Any]] = deque(maxlen=LOG_KEPT)
+        self._store: Store = Store(hass, 1, DOMAIN)
         self._unsubs: list[CALLBACK_TYPE] = []
         self._warned: set[str] = set()
+        self.version = 0  # changes with anything the page shows
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self.shown = dict(data.get("shown") or {})
+        self.log.extend(data.get("log") or [])
+
+    def _save(self) -> None:
+        self.version += 1
+        self._store.async_delay_save(lambda: {"shown": self.shown, "log": list(self.log)}, 2)
 
     @callback
     def start(self) -> None:
@@ -49,8 +75,17 @@ class Bridge:
         while self._unsubs:
             self._unsubs.pop()()
 
-    def _note(self, what: str, **more: Any) -> None:
+    def set_options(self, options: dict[str, Any]) -> None:
+        self.opts = {**DEFAULTS, **(options or {})}
+        self._save()
+
+    def note(self, what: str, **more: Any) -> None:
         self.log.appendleft({"t": round(time.time(), 1), "what": what, **{k: v for k, v in more.items() if v not in (None, "", [])}})
+        self._save()
+
+    def clear_log(self) -> None:
+        self.log.clear()
+        self._save()
 
     # ── Which alerts ───────────────────────────────────────────────────────────────────────────────────────────
     def wanted(self, d: dict[str, Any]) -> str | None:
@@ -67,26 +102,106 @@ class Bridge:
             return "not in the chosen targets"
         return None
 
-    # ── The TVs ────────────────────────────────────────────────────────────────────────────────────────────────
-    def screen_off(self, tv: str) -> bool:
-        """True when ha-pipup says the TV's screen is off (its Screen sensor, on the same device)."""
+    # ── The TVs (as ha-pipup made them) ──────────────────────────────────────────────────────────────────────────
+    def popup_sensors(self) -> list[str]:
+        return sorted(e.entity_id for e in er.async_get(self.hass).entities.values()
+                      if e.platform == PIPUP and e.domain == "binary_sensor" and e.translation_key == "popup")
+
+    def _siblings(self, tv: str) -> dict[str, str]:
+        """The TV's other PiPup entities, by translation key: screen, connectivity, permissions, app_update."""
         reg = er.async_get(self.hass)
         ent = reg.async_get(tv)
         if ent is None or not ent.device_id:
-            return False
-        for e in er.async_entries_for_device(reg, ent.device_id):
-            if e.platform == PIPUP and e.domain == "binary_sensor" and e.translation_key == "screen":
-                st = self.hass.states.get(e.entity_id)
-                return st is not None and st.state == "off"
-        return False
+            return {}
+        return {e.translation_key: e.entity_id for e in er.async_entries_for_device(reg, ent.device_id)
+                if e.platform == PIPUP and e.translation_key}
 
+    def screen_off(self, tv: str) -> bool:
+        """True when ha-pipup says the TV's screen is off (its Screen sensor)."""
+        sid = self._siblings(tv).get("screen")
+        st = self.hass.states.get(sid) if sid else None
+        return st is not None and st.state == "off"
+
+    def health(self, tv: str) -> dict[str, Any]:
+        """A TV as the page shows it: its name, whether it answers, its screen, permissions and app version."""
+        reg = er.async_get(self.hass)
+        ent = reg.async_get(tv)
+        sib = self._siblings(tv)
+        st = lambda k: self.hass.states.get(sib[k]) if k in sib else None  # noqa: E731
+        dev = dr.async_get(self.hass).async_get(ent.device_id) if ent and ent.device_id else None
+        app = st("app_update")
+        out: dict[str, Any] = {
+            "entity": tv, "exists": ent is not None, "chosen": tv in self.opts[CONF_TVS],
+            "name": (dev.name_by_user or dev.name) if dev else (ent.original_name if ent else tv),
+            "online": None if st("connectivity") is None else st("connectivity").state == "on",
+            "screen": None if st("screen") is None else st("screen").state,
+            "permission_problem": None if st("permissions") is None else st("permissions").state == "on",
+            "app": (app.attributes.get("installed_version") if app else None),
+            "app_latest": (app.attributes.get("latest_version") if app else None),
+            "popup": None if self.hass.states.get(tv) is None else self.hass.states.get(tv).state,
+        }
+        problems = []
+        if not out["exists"]:
+            problems.append("This TV is gone from the PiPup integration")
+        elif out["online"] is False:
+            problems.append("Doesn't answer (off, asleep, or off the network)")
+        if out["permission_problem"]:
+            problems.append("PiPup app is missing a permission: it accepts popups and shows nothing")
+        if self.opts[CONF_BUTTONS] and out["app"] and version_tuple(out["app"]) < version_tuple(APP_BUTTONS):
+            problems.append(f"PiPup app {out['app']} has no buttons (needs {APP_BUTTONS} or later)")
+        out["problems"] = problems
+        out["update"] = bool(out["app"] and out["app_latest"] and version_tuple(out["app_latest"]) > version_tuple(out["app"]))
+        return out
+
+    def checks(self) -> dict[str, Any]:
+        """The integrations this needs: there, and new enough."""
+        try:
+            from homeassistant.loader import async_get_loaded_integration  # noqa: PLC0415
+
+            ea_ver = str(async_get_loaded_integration(self.hass, EASY_ALERTS).version or "")
+        except Exception:  # noqa: BLE001 - not loaded
+            ea_ver = ""
+        return {"pipup": self.hass.services.has_service(PIPUP, "show"),
+                "easy_alerts": self.hass.services.has_service(EASY_ALERTS, "show"),
+                "easy_alerts_version": ea_ver,
+                "easy_alerts_new_enough": self.hass.services.has_service(EASY_ALERTS, "list_active")
+                and (not ea_ver or version_tuple(ea_ver) >= version_tuple(EASY_ALERTS_MIN)),
+                "easy_alerts_min": EASY_ALERTS_MIN}
+
+    def problems(self) -> list[dict[str, str]]:
+        c = self.checks()
+        out = []
+        if not c["easy_alerts"]:
+            out.append({"what": "Easy Alerts & Popups isn't set up", "how": "Install it and add it under Devices & services."})
+        elif not c["easy_alerts_new_enough"]:
+            out.append({"what": f"Easy Alerts & Popups {c['easy_alerts_version'] or ''} is too old".replace("  ", " "),
+                        "how": f"Update it in HACS to {EASY_ALERTS_MIN} or later, then restart Home Assistant."})
+        if not c["pipup"]:
+            out.append({"what": "The PiPup integration isn't set up", "how": "Install mhoogenbosch/ha-pipup from HACS and add your TVs there."})
+        if not self.opts[CONF_TVS]:
+            out.append({"what": "No TVs chosen", "how": "Turn on a TV on the TVs tab."})
+        for tv in self.opts[CONF_TVS]:
+            h = self.health(tv)
+            out += [{"what": f"{h['name']}: {p}", "how": "", "tv": tv} for p in h["problems"]]
+        return out
+
+    # ── What a TV shows ────────────────────────────────────────────────────────────────────────────────────────
     def payload(self, d: dict[str, Any], pid: str) -> dict[str, Any]:
-        """pipup.show's fields for a started alert: its banner's words, its priority as the border."""
+        """pipup.show's fields for a started alert: its banner's words, its priority (or its style's colour) as the
+        border, its popup's camera, and the buttons."""
         o = self.opts
-        out: dict[str, Any] = {"popup_id": pid, "title": d.get("message") or d.get("name") or "Alert",
-                               "urgency": _URGENCY.get(str(d.get("priority")), "info"), "duration": int(o[CONF_DURATION])}
+        title = str(d.get("message") or d.get("name") or "Alert")
+        if o[CONF_LABEL] and d.get("label") and str(d["label"]).casefold() not in title.casefold():
+            title = f"{d['label']} · {title}"
+        out: dict[str, Any] = {"popup_id": pid, "title": title, "urgency": _URGENCY.get(str(d.get("priority")), "info"),
+                               "duration": int(o[CONF_DURATION])}
         if d.get("secondary"):
             out["message"] = d["secondary"]
+        if o[CONF_COLORS] and _COLOR.match(str(d.get("color") or "").strip()):
+            out["border_color"] = str(d["color"]).strip()
+        if o[CONF_CAMERA] and str(d.get("camera") or "").startswith("camera."):
+            out["camera_entity"] = d["camera"]
+            out["camera_mode"] = o[CONF_CAMERA_MODE] if o[CONF_CAMERA_MODE] in CAMERA_MODES else "mjpeg"
         if o[CONF_POSITION]:
             out["position"] = o[CONF_POSITION]
         if o[CONF_BUTTONS]:
@@ -94,20 +209,19 @@ class Bridge:
                               {"id": "snooze", "label": f"Snooze {_dur(int(o[CONF_SNOOZE_MIN]))}"}]
         return out
 
-    async def _call(self, service: str, tv: str, data: dict[str, Any]) -> bool:
+    async def _call(self, service: str, tv: str, data: dict[str, Any]) -> str | None:
+        """None when it worked, else the error."""
         if not self.hass.services.has_service(PIPUP, service):
             if service not in self._warned:
                 self._warned.add(service)
                 _LOGGER.warning("Easy Alerts TV: the action %s.%s isn't there. Is the PiPup integration installed?", PIPUP, service)
-            self._note("error", tv=tv, error=f"no {PIPUP}.{service} (PiPup not installed?)")
-            return False
+            return f"no {PIPUP}.{service} (PiPup not installed?)"
         try:
             await self.hass.services.async_call(PIPUP, service, {"entity_id": tv, **data}, blocking=True)
         except Exception as err:  # noqa: BLE001 - one TV's failure is logged; the others still get it
             _LOGGER.warning("Easy Alerts TV: %s.%s on %s failed: %s", PIPUP, service, tv, err)
-            self._note("error", tv=tv, action=service, error=str(err)[:300])
-            return False
-        return True
+            return str(err)[:300] or type(err).__name__
+        return None
 
     # ── Events ─────────────────────────────────────────────────────────────────────────────────────────────────
     async def _on_alert(self, ev: Event) -> None:
@@ -118,35 +232,55 @@ class Bridge:
         elif d.get("state") in ("cleared", "acknowledged", "snoozed"):
             await self.close(pid, str(d.get("state")))
 
-    async def show(self, d: dict[str, Any], pid: str) -> None:
+    async def show(self, d: dict[str, Any], pid: str) -> list[str]:
         why = self.wanted(d)
         if why:
-            self._note("skipped", alert=d.get("name"), entity=d.get("entity"), why=why)
-            return
+            self.note("skipped", alert=d.get("name"), entity=d.get("entity"), why=why)
+            return []
         data = self.payload(d, pid)
         sent = []
         for tv in self.opts[CONF_TVS]:
             if self.opts[CONF_SKIP_OFF] and self.screen_off(tv):
-                self._note("skipped", alert=d.get("name"), tv=tv, why="its screen is off")
+                self.note("skipped", alert=d.get("name"), tvs=[tv], why="its screen is off")
                 continue
-            if await self._call("show", tv, data):
+            err = await self._call("show", tv, data)
+            if err:
+                self.note("error", alert=d.get("name"), tvs=[tv], error=err)
+            else:
                 sent.append(tv)
         if sent:
-            self.shown[pid] = {"alert": d.get("alert"), "entity": d.get("entity"), "name": d.get("name"), "tvs": sent}
-            while len(self.shown) > 200:
+            self.shown[pid] = {"alert": d.get("alert"), "entity": d.get("entity"), "name": d.get("name"),
+                               "title": data["title"], "tvs": sent, "t": round(time.time())}
+            while len(self.shown) > SHOWN_KEPT:
                 self.shown.pop(next(iter(self.shown)))
-            self._note("shown", alert=d.get("name"), entity=d.get("entity"), tvs=sent, title=data["title"])
+            self.note("shown", alert=d.get("name"), entity=d.get("entity"), tvs=sent, title=data["title"],
+                      camera=data.get("camera_entity"))
+        return sent
 
-    async def close(self, pid: str, why: str) -> None:
+    async def close(self, pid: str, why: str) -> bool:
         s = self.shown.pop(pid, None)
         if s is None:
-            return
+            return False
         for tv in s["tvs"]:
-            await self._call("dismiss", tv, {"popup_id": pid})
-        self._note("closed", alert=s.get("name"), entity=s.get("entity"), tvs=s["tvs"], why=why)
+            err = await self._call("dismiss", tv, {"popup_id": pid})
+            if err:
+                self.note("error", alert=s.get("name"), tvs=[tv], error=err)
+        self.note("closed", alert=s.get("name"), entity=s.get("entity"), tvs=s["tvs"], why=why)
+        return True
+
+    async def close_all(self) -> int:
+        n = 0
+        for pid in list(self.shown):
+            n += await self.close(pid, "closed from the page")
+        return n
 
     async def _on_button(self, ev: Event) -> None:
         pid = str(ev.data.get("popup_id") or "")
+        if pid == TEST_ID:
+            self.note("button", alert="Test", button=ev.data.get("button"), why=f"pressed on {ev.data.get('device_name') or 'a TV'}: it works")
+            for tv in self.opts[CONF_TVS] or self.popup_sensors():
+                await self._call("dismiss", tv, {"popup_id": TEST_ID})
+            return
         s = self.shown.get(pid)
         if s is None or ev.data.get("button") not in ("ack", "snooze"):
             return
@@ -154,14 +288,45 @@ class Bridge:
         data: dict[str, Any] = {"alert": s["alert"], "entity": s["entity"]}
         if snooze:
             data["minutes"] = int(self.opts[CONF_SNOOZE_MIN])
-        self._note("button", alert=s.get("name"), entity=s.get("entity"), button=ev.data["button"], tv=ev.data.get("device_name"))
+        self.note("button", alert=s.get("name"), entity=s.get("entity"), button=ev.data["button"],
+                  why=f"pressed on {ev.data.get('device_name')}" if ev.data.get("device_name") else None)
         try:
             await self.hass.services.async_call(EASY_ALERTS, "snooze" if snooze else "acknowledge", data, blocking=True)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Easy Alerts TV: couldn't %s %s: %s", "snooze" if snooze else "acknowledge", s.get("name"), err)
-            self._note("error", alert=s.get("name"), error=str(err)[:300])
+            self.note("error", alert=s.get("name"), error=str(err)[:300])
         await self.close(pid, "snoozed" if snooze else "acknowledged")  # (its own event closes it too; once is enough)
 
+    # ── Catching up (after a restart, or from the page) ──────────────────────────────────────────────────────────
+    async def sync(self) -> dict[str, int]:
+        """What's on the TVs = what's on now: closes popups whose alert ended while Home Assistant was down, and shows
+        the alerts on now that the TVs don't have (Easy Alerts doesn't send a start again for an alert already on)."""
+        if not self.hass.services.has_service(EASY_ALERTS, "list_active"):
+            self.note("error", error="Easy Alerts & Popups has no easy_alerts.list_active: update it to catch up")
+            return {"closed": 0, "shown": 0}
+        try:
+            res = await self.hass.services.async_call(EASY_ALERTS, "list_active", {}, blocking=True, return_response=True)
+        except Exception as err:  # noqa: BLE001
+            self.note("error", error=f"couldn't read the active alerts: {err}"[:300])
+            return {"closed": 0, "shown": 0}
+        active = {popup_id(str(a.get("alert")), str(a.get("key"))): a for a in (res or {}).get("active") or []}
+        closed = shown = 0
+        for pid in [p for p in self.shown if p not in active]:
+            closed += await self.close(pid, "ended while Home Assistant was off")
+        for pid, a in active.items():
+            if pid not in self.shown and not self.wanted(a):
+                shown += bool(await self.show(a, pid))
+        if closed or shown:
+            self.note("synced", why=f"{shown} shown, {closed} closed")
+        return {"closed": closed, "shown": shown}
 
-def _dur(m: int) -> str:
-    return f"{m // 60} h" if m % 60 == 0 else f"{m} min"
+    async def test(self, tv: str) -> str | None:
+        """A sample popup on one TV, with the current settings (15 s)."""
+        d = {"alert": "test", "name": "Test", "label": "Test", "message": "Easy Alerts TV works",
+             "secondary": "This is how an alert looks on this TV.", "priority": "info", "color": ""}
+        data = {**self.payload(d, TEST_ID), "duration": 15}
+        if self.opts[CONF_BUTTONS]:
+            data["buttons"] = [{"id": "ok", "label": "OK"}]
+        err = await self._call("show", tv, data)
+        self.note("error" if err else "test", alert="Test", tvs=[tv], error=err)
+        return err

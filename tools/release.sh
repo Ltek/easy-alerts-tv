@@ -15,7 +15,10 @@ p = "custom_components/easy_alerts_tv/manifest.json"; m = json.load(open(p)); m[
 open(p, "w").write(json.dumps(m, indent=2) + "\n")
 p = "custom_components/easy_alerts_tv/const.py"; s = open(p).read()
 open(p, "w").write(re.sub(r'VERSION: Final = "[0-9.]+"', f'VERSION: Final = "{v}"', s))
+p = "custom_components/easy_alerts_tv/frontend/easy-alerts-tv-panel.js"; s = open(p).read()
+open(p, "w").write(re.sub(r"^// Version: v[0-9.]+", f"// Version: v{v}", s, flags=re.M))
 PY
+node --check custom_components/easy_alerts_tv/frontend/easy-alerts-tv-panel.js
 "${PY:-$HOME/.venvs/easy-alert-popups/bin/python}" -m pytest -q -p no:logging
 git add -A
 git -c user.name=LTek -c user.email=1626802+Ltek@users.noreply.github.com commit -q -m "v$V${MSG:+: $MSG}"
