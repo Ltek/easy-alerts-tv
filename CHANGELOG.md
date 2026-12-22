@@ -1,5 +1,12 @@
 # Changelog
 
+## v2026.12.22.5
+
+- **Test card, step 2 uses the modern designs** (as the Styles tab's Modern ones): info, doorbell, water leak, fire,
+  alarm triggered, toxic, nuclear, washing machine (drum) and soft, with one classic look to compare. Before, three
+  of its five looks were the classic themes.
+- Activity says what the TV really drew: "modern design …", or "classic look: the design … didn't load on this TV".
+
 ## v2026.12.22.4
 
 - **Easy Alerts' own banner on the TV** (Alerts tab → Look → Easy Alerts' banner). A small page draws the banner with

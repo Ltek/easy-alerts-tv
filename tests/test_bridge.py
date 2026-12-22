@@ -325,3 +325,21 @@ async def test_colours_go_to_pipup_as_hex(hass: HomeAssistant) -> None:
     from custom_components.easy_alerts_tv.bridge import pipup_color  # noqa: PLC0415
 
     assert [pipup_color(c) for c in ("#abc", "#00bcd4", "#8000bcd4", "rgba(0,0,0,.5)", "red", "")] == ["#aabbcc", "#00bcd4", "#8000bcd4", None, None, None]
+
+
+async def test_the_test_banner_uses_modern_designs(hass: HomeAssistant) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    from custom_components.easy_alerts_tv.bridge import BANNER_LOOKS  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.internal_url = "http://192.168.1.10:8123"
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv])
+    b = hass.data[DOMAIN]
+    assert BANNER_LOOKS[0].startswith("d:") and sum(not x.startswith("d:") for x in BANNER_LOOKS) == 1
+    assert await b.sample(tv, "banner", look="d:water-leak") is None
+    page = next(iter(b.pages.pages.values()))
+    assert page["def"] == {"look": "d:water-leak"} and page["banner"]["priority"] == "critical" and "web_url" in pipup[-1].data
+    await b.sample(tv, "banner", look="nope")
+    assert list(b.pages.pages.values())[-1]["def"] == {"look": BANNER_LOOKS[0]}

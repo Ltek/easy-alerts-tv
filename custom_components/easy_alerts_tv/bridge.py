@@ -50,7 +50,11 @@ SAMPLES: dict[str, dict[str, Any]] = {
     "position": {"label": "", "message": "Position", "secondary": "", "priority": "info"},
     "banner": {"label": "", "message": "Easy Alerts' own banner", "secondary": "The same drawing as on a screen", "priority": "info"},
 }
-BANNER_LOOKS = ["info", "water", "fire", "d:toxic", "d:radiate"]
+# The test card's banner looks: modern designs (d:<id>, as the Styles tab's Modern ones), and one classic to compare
+BANNER_LOOKS = ["d:info", "d:doorbell", "d:water-leak", "d:fire", "d:alarm-triggered", "d:toxic", "d:nuclear",
+                "d:washing-machine-drum", "d:soft", "info"]
+_LOOK_PRIO = {"d:doorbell": "critical", "d:water-leak": "critical", "d:fire": "critical", "d:alarm-triggered": "critical",
+              "d:toxic": "critical", "d:nuclear": "critical"}
 
 
 def popup_id(alert: str, key: str) -> str:
@@ -393,9 +397,10 @@ class Bridge:
         if kind == "position":
             d["message"] = f"Position: {position.replace('_', ' ')}"
         if kind == "banner":  # Easy Alerts' own banner, whatever the Look setting, in a preset style
-            look = look if look in BANNER_LOOKS else "info"
-            d.update(force_look="banner", style_def={"look": look}, label="Test", priority="critical" if look in ("fire", "d:toxic") else "info",
-                     message=f"Easy Alerts banner: {look.removeprefix('d:')}")
+            look = look if look in BANNER_LOOKS else BANNER_LOOKS[0]
+            name = look.removeprefix("d:").replace("-", " ")
+            d.update(force_look="banner", style_def={"look": look}, label="Test", priority=_LOOK_PRIO.get(look, "info"),
+                     message=f"Easy Alerts banner: {name}" + ("" if look.startswith("d:") else " (classic)"))
         pid = f"{TEST_ID}-{kind}"
         data = {**self.payload(d, pid), "duration": 4 if kind == "position" else 30}
         if kind == "camera":  # a sample shows its camera whatever the Camera setting

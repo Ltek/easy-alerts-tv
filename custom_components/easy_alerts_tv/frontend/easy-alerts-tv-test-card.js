@@ -1,7 +1,7 @@
 // Easy Alerts TV: the test card (custom:easy-alerts-tv-test-card). Added to every dashboard by the integration.
 // One row per step: tap it to run it on the chosen TV; Pass / Fail on the right say how it looked. Each verdict goes
 // into Easy Alerts TV's activity (its page → Activity → Tests), and the last ones show at the bottom.
-// Version: v2026.12.22.4
+// Version: v2026.12.22.5
 
 const TVT_DOMAIN = "easy_alerts_tv";
 const tvtEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -76,7 +76,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
         };
         await go(0);
         return;
-      } else err = (await this._ws("sample", { tv: this._tv, kind: step, camera: this._camera || "", look: this._look || "info" })).error;
+      } else err = (await this._ws("sample", { tv: this._tv, kind: step, camera: this._camera || "", look: this._look || this._s?.banner_looks?.[0] || "" })).error;
       if (err) this._note(`Not shown: ${err}`, true);
       else if (step !== "sync" && step !== "clear") this._note(`Sent to ${this._tvName(this._tv)}. Look at the TV, then Pass or Fail.`);
       else if (step === "clear") this._note("Closed the test popups.");
@@ -110,7 +110,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
             <ha-icon icon="mdi:television"></ha-icon>${tvtEsc(t.name)}${t.online === false ? " (offline)" : ""}</button>`).join("")
             : `<span class="bad">No PiPup TVs found. Set them up in the PiPup integration.</span>`}</div>
           ${tv?.problems?.length ? `<div class="bad small">${tv.problems.map(tvtEsc).join(". ")}.</div>` : ""}
-          <div class="lk"><span>Look for step 2</span><div class="tvs">${(s.banner_looks || []).map((l) => `<button class="tvc ${(this._look || "info") === l ? "on" : ""}" data-look="${tvtEsc(l)}">${tvtEsc(l.replace(/^d:/, ""))}</button>`).join("")}</div></div>
+          <div class="lk"><span>Look for step 2</span><div class="tvs">${(s.banner_looks || []).map((l) => `<button class="tvc ${(this._look || s.banner_looks[0]) === l ? "on" : ""}" data-look="${tvtEsc(l)}">${tvtEsc(l.startsWith("d:") ? l.slice(2).replace(/-/g, " ") : `${l} (classic)`)}</button>`).join("")}</div></div>
           <label class="cam"><span>Camera for step 7</span><input list="tvt-cams" data-cam value="${tvtEsc(this._camera || "")}" placeholder="camera.front_door">
             <datalist id="tvt-cams">${Object.keys(this._hass?.states || {}).filter((e) => e.startsWith("camera.")).sort()
               .map((e) => `<option value="${tvtEsc(e)}">${tvtEsc(this._hass.states[e].attributes?.friendly_name || e)}</option>`).join("")}</datalist></label>

@@ -105,7 +105,9 @@ function fallback(err) {{
     const css = document.createElement("style"); css.textContent = sh.bannerCss(); document.head.appendChild(css);
     const d = {{ ...(Object.keys(DATA.def || {{}}).length ? sh.styleBanner(DATA.def) : {{}}), ...DATA.banner }};
     document.getElementById("slot").replaceChildren(sh.bannerElement(d, null));
-    report(true, d.design ? `design ${{d.design}}` : `look ${{d.theme || "info"}}`);
+    // what was really drawn: a modern design (an .ead banner) or a classic one (when the designs didn't load)
+    const modern = !!document.querySelector("#slot .ead");
+    report(true, modern ? `modern design ${{d.design}}` : d.design ? `classic look: the design ${{d.design}} didn't load on this TV` : `classic look ${{d.theme || "info"}}`);
   }} catch (e) {{ fallback(e?.message || e); }}
 }})();
 window.addEventListener("error", (e) => report(false, e.message));
