@@ -58,7 +58,7 @@ async def test_end_to_end(hass: HomeAssistant) -> None:
     hass.states.async_set("binary_sensor.sink", "on", {"friendly_name": "Sink"})
     await _tick(hass)
     shows = [c for c in pipup if c.service == "show"]
-    assert len(shows) == 1 and shows[0].data["title"] == "Leak · Sink: water!" and shows[0].data["urgency"] == "critical"
+    assert len(shows) == 1 and shows[0].data["title"] == "Leak · Sink: water!" and shows[0].data["border_color"] == "#7d3134"
     pid = shows[0].data["popup_id"]
     await _fire(hass, "pipup_button", {"popup_id": pid, "button": "ack", "device_name": "Living room"})
     await hass.async_block_till_done()

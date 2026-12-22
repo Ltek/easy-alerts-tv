@@ -39,7 +39,6 @@ def _mix(c: str, base: str, t: float) -> str:
     return "#" + "".join(f"{round(b[i] + (a[i] - b[i]) * t):02x}" for i in range(3))
 
 
-_URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
 _HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
 
@@ -76,6 +75,15 @@ def popup_id(alert: str, key: str) -> str:
 
 def version_tuple(v: Any) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", str(v or ""))[:4])
+
+
+def modern_look(acc: str) -> dict[str, Any]:
+    """PiPup's fields for the modern banners' look in the alert's colour (PiPup takes solid colours only, so the soft
+    tints are mixed into the dark card here)."""
+    return {"background_color": _CARD, "title_color": "#e8eaed", "message_color": "#aab3bf", "corner_radius": 14,
+            "border_color": _mix(acc, _CARD, .45), "border_width": 2,
+            "button_color": _mix(acc, _CARD, .12), "button_text_color": "#e8eaed", "button_border_color": _mix(acc, _CARD, .35),
+            "button_focus_color": _mix(acc, _CARD, .55), "button_corner_radius": 14}
 
 
 def _dur(m: int) -> str:
@@ -232,12 +240,11 @@ class Bridge:
         title = str(d.get("message") or d.get("name") or "Alert")
         if o[CONF_LABEL] and d.get("label") and str(d["label"]).casefold() not in title.casefold():
             title = f"{d['label']} · {title}"
-        out: dict[str, Any] = {"popup_id": pid, "title": title, "urgency": _URGENCY.get(str(d.get("priority")), "info"),
-                               "duration": int(o[CONF_DURATION])}
+        acc = self.accent(d)
+        # every popup in the modern banners' look: their dark card, rounded, a soft border in the alert's colour
+        out: dict[str, Any] = {"popup_id": pid, "title": title, "duration": int(o[CONF_DURATION]), **modern_look(acc)}
         if d.get("secondary"):
             out["message"] = d["secondary"]
-        if o[CONF_COLORS] and (col := pipup_color(d.get("color"))):
-            out["border_color"] = col
         if o[CONF_CAMERA] and str(d.get("camera") or "").startswith("camera."):
             out["camera_entity"] = d["camera"]
             out["camera_mode"] = o[CONF_CAMERA_MODE] if o[CONF_CAMERA_MODE] in CAMERA_MODES else "mjpeg"
@@ -249,16 +256,20 @@ class Bridge:
         if (d.get("force_look") or o[CONF_LOOK]) == "banner" and "camera_entity" not in out:
             url = self.banner_url(d, pid)
             if url:  # Easy Alerts' own banner, in a see-through web popup: no PiPup text, frame or border
-                for k in ("title", "message", "urgency", "border_color"):
+                for k in ("title", "message", "border_color", "title_color", "message_color", "corner_radius"):
                     out.pop(k, None)
                 out.update(web_url=url, transparent=True, media_width=int(o[CONF_BANNER_W]), media_height=int(o[CONF_BANNER_H]),
                            background_color="#00000000", padding=0, border_width=0, media_full_bleed=True)
-                if "buttons" in out:  # PiPup's buttons in the modern banners' look: their dark card, rounded, the accent
-                    acc = pipup_color(d.get("color")) if o[CONF_COLORS] else None
-                    acc = acc or _ACCENT.get(str(d.get("priority")), _ACCENT["info"])
-                    out.update(button_color=_mix(acc, _CARD, .12), button_text_color="#e8eaed", button_border_color=_mix(acc, _CARD, .35),
-                               button_focus_color=_mix(acc, _CARD, .55), button_corner_radius=14)
         return out
+
+    def accent(self, d: dict[str, Any]) -> str:
+        """The alert's colour for its popup and buttons: its style's (Easy Alerts' accent: the style's colour, else its
+        design's or theme's), else its priority's. With Style colour off, always the priority's."""
+        if self.opts[CONF_COLORS]:
+            for c in (d.get("accent"), d.get("color")):
+                if (col := pipup_color(c)) and len(col) == 7:
+                    return col.lower()
+        return _ACCENT.get(str(d.get("priority")), _ACCENT["info"])
 
     def base_url(self) -> str | None:
         """Home Assistant's address as a TV on the home network reaches it."""

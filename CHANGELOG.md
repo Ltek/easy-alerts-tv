@@ -1,5 +1,13 @@
 # Changelog
 
+## v2026.12.22.9
+
+- **Every popup in the modern look:** the PiPup popups too (Look: PiPup's popup, the live camera popups and the test
+  popups), not only the banner's buttons: the modern banners' dark card, rounded corners, a soft border, and the
+  soft buttons. PiPup's own urgency frame is no longer used.
+- **The colour comes from the style:** its own colour, else its design's (as the banner shows it), else the
+  priority's. Needs Easy Alerts & Popups 2026.12.22.70 for the design's colour; older ones give the priority's.
+
 ## v2026.12.22.8
 
 - **Softer TV buttons** (Look: Easy Alerts' banner): the alert's colour is blended into the banner's dark card

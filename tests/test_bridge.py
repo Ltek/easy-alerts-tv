@@ -65,7 +65,12 @@ async def test_an_alert_shows_on_each_tv_and_closes_when_it_clears(hass: HomeAss
     assert [c.data["entity_id"] for c in shows] == [lr, br]
     d = shows[0].data
     pid = popup_id("leak", LEAK["key"])
-    assert (d["popup_id"], d["title"], d["message"], d["urgency"], d["duration"]) == (pid, "Leak · Sink: water!", "Check under the sink", "critical", 0)
+    from custom_components.easy_alerts_tv.bridge import _mix  # noqa: PLC0415
+
+    assert (d["popup_id"], d["title"], d["message"], d["duration"]) == (pid, "Leak · Sink: water!", "Check under the sink", 0)
+    assert (d["background_color"], d["border_color"], d["corner_radius"], d["button_focus_color"]) == \
+        ("#1c2333", _mix("#f44336", "#1c2333", .45), 14, _mix("#f44336", "#1c2333", .55)), "the modern look in the priority's colour"
+    assert "urgency" not in d
     assert [b["id"] for b in d["buttons"]] == ["ack", "snooze"] and d["buttons"][1]["label"] == "Snooze 1 h"
     assert "position" not in d, "the TV's own default"
     await _fire(hass, "easy_alerts_alert", {**LEAK, "state": "cleared"})
@@ -136,10 +141,15 @@ async def test_the_look_label_colour_and_camera(hass: HomeAssistant) -> None:
     await _fire(hass, "easy_alerts_alert", {**LEAK, "color": "#00bcd4", "camera": "camera.front", "label": "sink"})
     d = pipup[-1].data
     assert d["title"] == "Sink: water!", "a label already in the message isn't repeated"
-    assert (d["border_color"], d["camera_entity"], d["camera_mode"]) == ("#00bcd4", "camera.front", "mjpeg")
+    from custom_components.easy_alerts_tv.bridge import _mix  # noqa: PLC0415
+
+    assert (d["border_color"], d["camera_entity"], d["camera_mode"]) == (_mix("#00bcd4", "#1c2333", .45), "camera.front", "mjpeg")
+    assert d["button_focus_color"] == _mix("#00bcd4", "#1c2333", .55), "a camera popup gets the look too"
     await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "k2", "color": "url(x)", "camera": "light.x"})
     d = pipup[-1].data
-    assert "border_color" not in d and "camera_entity" not in d, "only a colour, only a camera"
+    assert d["border_color"] == _mix("#f44336", "#1c2333", .45) and "camera_entity" not in d, "only a colour, only a camera"
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "k3", "accent": "#8bc34a", "color": ""})
+    assert pipup[-1].data["border_color"] == _mix("#8bc34a", "#1c2333", .45), "the style's design colour (Easy Alerts' accent)"
 
 
 async def test_the_look_settings_off(hass: HomeAssistant) -> None:
@@ -147,7 +157,10 @@ async def test_the_look_settings_off(hass: HomeAssistant) -> None:
     pipup, _ = await _setup(hass, tvs=[tv], label=False, colors=False, camera=False, buttons=False, camera_mode="stream")
     await _fire(hass, "easy_alerts_alert", {**LEAK, "color": "#00bcd4", "camera": "camera.front"})
     d = pipup[-1].data
-    assert d["title"] == "Sink: water!" and not {"border_color", "camera_entity", "buttons"} & set(d)
+    from custom_components.easy_alerts_tv.bridge import _mix  # noqa: PLC0415
+
+    assert d["title"] == "Sink: water!" and not {"camera_entity", "buttons"} & set(d)
+    assert d["border_color"] == _mix("#f44336", "#1c2333", .45), "Style colour off: the priority's colour"
 
 
 async def test_catch_up_closes_what_ended_and_shows_what_is_on(hass: HomeAssistant) -> None:
@@ -269,7 +282,9 @@ async def test_the_test_cards_samples_verdicts_and_buttons(hass: HomeAssistant, 
 
     assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="styled"))["error"] is None
     d = pipup[-1].data
-    assert (d["popup_id"], d["title"], d["border_color"], d["duration"]) == ("ea-test-styled", "Leak · Kitchen sink: water!", "#00bcd4", 30)
+    from custom_components.easy_alerts_tv.bridge import _mix  # noqa: PLC0415
+
+    assert (d["popup_id"], d["title"], d["border_color"], d["duration"]) == ("ea-test-styled", "Leak · Kitchen sink: water!", _mix("#00bcd4", "#1c2333", .45), 30)
     assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera"))["error"] == "pick a camera first"
     await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera", camera="camera.front")
     assert pipup[-1].data["camera_entity"] == "camera.front", "a sample shows its camera even with Camera off"
@@ -366,8 +381,11 @@ async def test_banner_buttons_get_the_modern_look(hass: HomeAssistant) -> None:
     assert BANNER_LOOK_NAMES["d:soft"] == "Info (no animation)" and "soft" not in "".join(BANNER_LOOK_NAMES.values()).lower()
 
 
-async def test_pipup_look_buttons_stay_pipups(hass: HomeAssistant) -> None:
+async def test_every_popup_gets_the_modern_look(hass: HomeAssistant) -> None:
     tv = _tv(hass, "tv")
     pipup, _ = await _setup(hass, tvs=[tv])
     await _fire(hass, "easy_alerts_alert", LEAK)
-    assert not any(k.startswith("button_") for k in pipup[-1].data)
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "cam", "camera": "camera.front"})
+    await hass.data[DOMAIN].test(tv)
+    for c in pipup:
+        assert c.data["background_color"] == "#1c2333" and c.data["button_corner_radius"] == 14 and "urgency" not in c.data

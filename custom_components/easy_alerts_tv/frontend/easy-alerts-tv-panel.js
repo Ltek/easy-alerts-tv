@@ -1,6 +1,6 @@
 // Easy Alerts TV: its page (the sidebar item, or Settings → Devices & services → Easy Alerts TV). Status, TVs, Alerts,
 // Activity. Plain JS, no build step, the same look as Easy Alerts & Popups' page. Admins only.
-// Version: v2026.12.22.8
+// Version: v2026.12.22.9
 
 const DOMAIN = "easy_alerts_tv";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -183,13 +183,13 @@ class EasyAlertsTvPanel extends HTMLElement {
       + SROW("Lowest priority", "Alerts below it don't go to the TVs.", sel("min_priority", ["low", "info", "warning", "critical"], PRIO_LABEL))
       + SROW("Notifications", "Alerts that watch notifications: the notification's title, then its message.", sw("notifications", "Notifications"));
     const web = o.look === "banner";
-    const look = SROW("Look", web ? "Easy Alerts' own banner, drawn by a small web page in a see-through PiPup popup: the style's colours, design and animation, as on a screen. The buttons under it get the modern banners' look (dark, rounded, in the alert's colour). An alert with a camera still goes as a PiPup camera popup."
-        : "PiPup's own popup: the words, with a border in the priority's (or the style's) colour.",
+    const look = SROW("Look", web ? "Easy Alerts' own banner, drawn by a small web page in a see-through PiPup popup: the style's colours, design and animation, as on a screen. An alert with a camera still goes as a PiPup camera popup."
+        : "PiPup's own popup, in the modern banners' look: a dark card with a soft border in the alert's colour, and its words.",
         sel("look", ["pipup", "banner"], { pipup: "PiPup's popup (text and a coloured border)", banner: "Easy Alerts' banner (the style's own look, modern or classic)" }))
       + (web ? SROW("Banner size", "The web popup's size on the TV, in PiPup's pixels. Make it taller if the banner is cut off.",
           `<span class="numw">${num("banner_width", 200, 1920, "wide")}${num("banner_height", 60, 1080, "high")}</span>`) : this._preview())
       + SROW("Label", "The alert's label (such as Leak) before its message.", sw("label", "Label"))
-      + (web ? "" : SROW("Style colour", "The border in the alert's style colour, when the style has one. Otherwise the priority's colour.", sw("colors", "Style colour")))
+      + SROW("Style colour", "The popup's border and its buttons in the colour of the alert's style (its own colour, else its design's). Off, or a style without one: the priority's colour.", sw("colors", "Style colour"))
       + SROW("Camera", "An alert that opens a popup with a camera (such as the doorbell) shows that camera, live.", sw("camera", "Camera"))
       + (o.camera ? SROW("Camera picture", "How the TV gets it.", sel("camera_mode", s.camera_modes, CAM_LABEL)) : "")
       + SROW("Position", "Where on the screen.", sel("position", ["", ...s.positions], POS_LABEL))
