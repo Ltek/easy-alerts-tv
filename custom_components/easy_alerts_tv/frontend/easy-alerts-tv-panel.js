@@ -1,6 +1,6 @@
 // Easy Alerts TV: its page (the sidebar item, or Settings → Devices & services → Easy Alerts TV). Status, TVs, Alerts,
 // Activity. Plain JS, no build step, the same look as Easy Alerts & Popups' page. Admins only.
-// Version: v2026.12.22.6
+// Version: v2026.12.22.7
 
 const DOMAIN = "easy_alerts_tv";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

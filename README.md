@@ -1,4 +1,8 @@
-# Easy Alerts TV (Ltek)
+<h1 align="center">Easy Alerts TV (Ltek)</h1>
+
+<p align="center">
+  <img src="custom_components/easy_alerts_tv/brand/icon.png" alt="Easy Alerts TV" width="128">
+</p>
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Ltek&repository=easy-alerts-tv&category=integration)
 

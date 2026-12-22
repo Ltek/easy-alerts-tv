@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.22.7
+
+- **Its own icon:** in the integration's brand folder (shown under Devices & services, icon.png and icon@2x.png), at
+  the top of the README, and full size in `logos/easy-alerts-tv.png`.
+
 ## v2026.12.22.6
 
 - **The TV's buttons in the modern look** (Look: Easy Alerts' banner): Acknowledge and Snooze under the banner get
