@@ -7,7 +7,7 @@ from pathlib import Path
 
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, PANEL_FILE, PANEL_URL_PATH, URL_BASE, VERSION
+from .const import DOMAIN, PANEL_FILE, PANEL_URL_PATH, TEST_CARD_FILE, URL_BASE, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 FRONTEND = Path(__file__).parent / "frontend"
@@ -23,6 +23,19 @@ async def async_register_static(hass: HomeAssistant) -> None:
         hass.data[f"{DOMAIN}_static"] = True
     except Exception as err:  # noqa: BLE001 - no http (tests): the bridge still works
         _LOGGER.debug("Easy Alerts TV: page files not served: %s", err)
+
+
+def async_add_test_card(hass: HomeAssistant) -> None:
+    """The test card on every dashboard (custom:easy-alerts-tv-test-card), as long as the integration is set up."""
+    if hass.data.get(f"{DOMAIN}_card"):
+        return
+    try:
+        from homeassistant.components import frontend  # noqa: PLC0415
+
+        frontend.add_extra_js_url(hass, f"{URL_BASE}/{TEST_CARD_FILE}?v={VERSION}")
+        hass.data[f"{DOMAIN}_card"] = True
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("Easy Alerts TV: test card not added: %s", err)
 
 
 async def async_register_panel(hass: HomeAssistant, sidebar: bool = True) -> None:

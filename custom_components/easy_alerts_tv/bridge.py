@@ -30,6 +30,16 @@ _LOGGER = logging.getLogger(__name__)
 _URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
 _COLOR = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$")
 TEST_ID = "ea-test"
+# The test card's samples: what each shows (as an alert's start would say it)
+SAMPLES: dict[str, dict[str, Any]] = {
+    "info": {"label": "Info", "message": "Washer done", "secondary": "The laundry is ready", "priority": "info"},
+    "styled": {"label": "Leak", "message": "Kitchen sink: water!", "secondary": "Check under the sink", "priority": "warning", "color": "#00bcd4"},
+    "critical": {"label": "Smoke", "message": "Smoke in the kitchen", "secondary": "", "priority": "critical"},
+    "notification": {"label": "", "message": "Bypasses - All Off", "secondary": "All bypasses are now off.", "priority": "info", "notification": True},
+    "camera": {"label": "Doorbell", "message": "Someone is at the front door", "secondary": "", "priority": "warning"},
+    "buttons": {"label": "Test", "message": "Press Acknowledge or Snooze with the remote", "secondary": "The press shows on the test card", "priority": "info"},
+    "position": {"label": "", "message": "Position", "secondary": "", "priority": "info"},
+}
 
 
 def popup_id(alert: str, key: str) -> str:
@@ -55,6 +65,7 @@ class Bridge:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._warned: set[str] = set()
         self.version = 0  # changes with anything the page shows
+        self.samples: dict[str, list[str]] = {}  # the test card's popups on the TVs: id → TVs
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -276,10 +287,11 @@ class Bridge:
 
     async def _on_button(self, ev: Event) -> None:
         pid = str(ev.data.get("popup_id") or "")
-        if pid == TEST_ID:
+        if pid.startswith(TEST_ID):
             self.note("button", alert="Test", button=ev.data.get("button"), why=f"pressed on {ev.data.get('device_name') or 'a TV'}: it works")
-            for tv in self.opts[CONF_TVS] or self.popup_sensors():
-                await self._call("dismiss", tv, {"popup_id": TEST_ID})
+            for tv in {*self.samples.get(pid, []), *(self.opts[CONF_TVS] or [])}:
+                await self._call("dismiss", tv, {"popup_id": pid})
+            self.samples.pop(pid, None)
             return
         s = self.shown.get(pid)
         if s is None or ev.data.get("button") not in ("ack", "snooze"):
@@ -319,6 +331,47 @@ class Bridge:
         if closed or shown:
             self.note("synced", why=f"{shown} shown, {closed} closed")
         return {"closed": closed, "shown": shown}
+
+    async def sample(self, tv: str, kind: str, camera: str = "", position: str = "") -> str | None:
+        """One of the test card's samples on one TV, with the current settings (30 s; a position 4 s)."""
+        if kind not in SAMPLES:
+            return f"no sample {kind}"
+        d = {"alert": "test", "name": f"Test: {kind}", **SAMPLES[kind]}
+        if kind == "camera":
+            if not camera.startswith("camera."):
+                return "pick a camera first"
+            d["camera"] = camera
+        if kind == "position":
+            d["message"] = f"Position: {position.replace('_', ' ')}"
+        pid = f"{TEST_ID}-{kind}"
+        data = {**self.payload(d, pid), "duration": 4 if kind == "position" else 30}
+        if kind == "camera":  # a sample shows its camera whatever the Camera setting
+            data.update(camera_entity=camera, camera_mode=self.opts[CONF_CAMERA_MODE] if self.opts[CONF_CAMERA_MODE] in CAMERA_MODES else "mjpeg")
+        if kind == "position":
+            data["position"] = position
+            data.pop("buttons", None)
+        if kind == "buttons":
+            data["buttons"] = [{"id": "ack", "label": "Acknowledge"}, {"id": "snooze", "label": f"Snooze {_dur(int(self.opts[CONF_SNOOZE_MIN]))}"}]
+        err = await self._call("show", tv, data)
+        if not err:
+            self.samples.setdefault(pid, [])
+            if tv not in self.samples[pid]:
+                self.samples[pid].append(tv)
+        if kind != "position" or err:
+            self.note("error" if err else "test", alert=d["name"], tvs=[tv], title=data["title"], error=err)
+        return err
+
+    async def clear_samples(self) -> int:
+        n = 0
+        for pid, tvs in list(self.samples.items()):
+            for tv in tvs:
+                n += not await self._call("dismiss", tv, {"popup_id": pid})
+            self.samples.pop(pid, None)
+        self.note("test", alert="Test", why=f"closed the test popups ({n})")
+        return n
+
+    def verdict(self, step: str, ok: bool, tv: str = "") -> None:
+        self.note("verdict", alert=f"{'✓ Pass' if ok else '✗ Fail'}: {step}", tvs=[tv] if tv else [], ok=ok)
 
     async def test(self, tv: str) -> str | None:
         """A sample popup on one TV, with the current settings (15 s)."""

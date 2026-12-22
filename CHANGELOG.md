@@ -1,5 +1,12 @@
 # Changelog
 
+## v2026.12.22.3
+
+- **A test card**, added to every dashboard by the integration: `custom:easy-alerts-tv-test-card` (Easy Alerts TV:
+  test). One row per step (a test popup, info, style colour, critical, a notification, the doorbell camera, the
+  remote's buttons, the 9 positions, closing, catching up), with Pass and Fail. Verdicts go into Activity (new
+  filter: Tests) and show at the bottom of the card.
+
 ## v2026.12.22.2
 
 - **Its own page**, Easy Alerts TV in the sidebar (admins only; also opened from the integration's entry):

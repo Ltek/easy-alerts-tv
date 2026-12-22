@@ -38,7 +38,7 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_ws"):
         return
     hass.data[f"{DOMAIN}_ws"] = True
-    for h in (ws_state, ws_save, ws_test, ws_sync, ws_close, ws_clear_log):
+    for h in (ws_state, ws_save, ws_test, ws_sync, ws_close, ws_clear_log, ws_sample, ws_clear_samples, ws_verdict):
         websocket_api.async_register_command(hass, h)
 
 
@@ -122,3 +122,33 @@ def ws_clear_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     if b:
         b.clear_log()
     connection.send_result(msg["id"], state(hass) if b else None)
+
+
+# ── The test card (custom:easy-alerts-tv-test-card) ──────────────────────────────────────────────────────────────
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/sample", vol.Required("tv"): str, vol.Required("kind"): str,
+                                  vol.Optional("camera", default=""): str, vol.Optional("position", default=""): vol.In(["", *POSITIONS])})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_sample(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    b = _bridge(hass)
+    err = await b.sample(msg["tv"], msg["kind"], msg["camera"], msg["position"]) if b else "not set up"
+    connection.send_result(msg["id"], {"error": err})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/clear_samples"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_clear_samples(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    b = _bridge(hass)
+    connection.send_result(msg["id"], {"closed": await b.clear_samples() if b else 0})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/verdict", vol.Required("step"): vol.All(str, vol.Length(max=80)),
+                                  vol.Required("ok"): bool, vol.Optional("tv", default=""): str})
+@websocket_api.require_admin
+@callback
+def ws_verdict(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    b = _bridge(hass)
+    if b:
+        b.verdict(msg["step"], msg["ok"], msg["tv"])
+    connection.send_result(msg["id"])

@@ -1,6 +1,6 @@
 // Easy Alerts TV: its page (the sidebar item, or Settings → Devices & services → Easy Alerts TV). Status, TVs, Alerts,
 // Activity. Plain JS, no build step, the same look as Easy Alerts & Popups' page. Admins only.
-// Version: v2026.12.22.2
+// Version: v2026.12.22.3
 
 const DOMAIN = "easy_alerts_tv";
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,7 +29,7 @@ const PRIO_LABEL = { low: "Low (every alert)", info: "Info and up", warning: "Wa
 const CAM_LABEL = { mjpeg: "Live picture (MJPEG, no sound; works on most TVs)", stream: "Video stream (HLS, a few seconds behind)", snapshot: "A still picture" };
 const KIND = { shown: ["mdi:television-play", "Shown"], closed: ["mdi:television-off", "Closed"], skipped: ["mdi:debug-step-over", "Skipped"],
   error: ["mdi:alert-circle-outline", "Error"], button: ["mdi:gesture-tap-button", "Button"], test: ["mdi:play-circle-outline", "Test"],
-  synced: ["mdi:sync", "Caught up"] };
+  synced: ["mdi:sync", "Caught up"], verdict: ["mdi:clipboard-check-outline", "Test"] };
 
 class EasyAlertsTvPanel extends HTMLElement {
   constructor() {
@@ -215,14 +215,15 @@ class EasyAlertsTvPanel extends HTMLElement {
     const s = this._s;
     const f = this._filter;
     const rows = s.log.filter((x) => f === "all" || x.what === f).map((x) => {
-      const [icon, word] = KIND[x.what] || ["mdi:information-outline", x.what];
+      const [icon, word0] = KIND[x.what] || ["mdi:information-outline", x.what];
+      const word = x.what === "verdict" ? "Verdict" : word0;
       const line = [x.title, x.entity, x.button ? `button ${x.button}` : "", x.why, x.error].filter(Boolean).map(esc).join(" · ");
       return `<div class="item"><ha-icon class="ico ${x.what === "error" ? "bad" : ""}" icon="${icon}"></ha-icon>
         <div class="grow"><div class="name">${esc(word)}${x.alert ? `: ${esc(x.alert)}` : ""}</div>${line ? `<div class="muted ${x.what === "error" ? "bad" : ""}">${line}</div>` : ""}
         ${(x.tvs || []).length ? `<div class="pchips">${x.tvs.map((t) => CHIP("mdi:television", this._tvName(t))).join("")}</div>` : ""}</div>
         <div class="when muted">${ago(x.t)}</div></div>`;
     }).join("");
-    const seg = [["all", "All"], ["shown", "Shown"], ["skipped", "Skipped"], ["error", "Errors"]]
+    const seg = [["all", "All"], ["shown", "Shown"], ["skipped", "Skipped"], ["error", "Errors"], ["verdict", "Tests"]]
       .map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-act="filter" data-v="${k}">${l}</button>`).join("");
     return this._card("Activity", "The last 200 things done: popups shown and closed, alerts skipped and why, button presses and errors. Kept across restarts.",
       IB("refresh", null, "mdi:refresh", "Refresh") + (s.log.length ? IB("clear-log", null, "mdi:delete-sweep-outline", "Clear the activity", "del") : ""),

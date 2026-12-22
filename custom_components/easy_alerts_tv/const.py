@@ -3,7 +3,7 @@
 from typing import Final
 
 DOMAIN: Final = "easy_alerts_tv"
-VERSION: Final = "2026.12.22.2"
+VERSION: Final = "2026.12.22.3"
 
 EASY_ALERTS: Final = "easy_alerts"
 EVENT_ALERT: Final = "easy_alerts_alert"   # from Easy Alerts & Popups (2026.12.22.67 or later)
@@ -15,6 +15,7 @@ APP_BUTTONS: Final = "0.3.0"               # the PiPup app version that has butt
 # The page (a sidebar panel, admins only)
 PANEL_URL_PATH: Final = "easy-alerts-tv"
 PANEL_FILE: Final = "easy-alerts-tv-panel.js"
+TEST_CARD_FILE: Final = "easy-alerts-tv-test-card.js"   # custom:easy-alerts-tv-test-card, on every dashboard
 URL_BASE: Final = "/easy_alerts_tv_static"
 
 # Settings

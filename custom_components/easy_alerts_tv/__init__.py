@@ -9,7 +9,7 @@ from homeassistant.helpers.event import async_call_later
 
 from .bridge import Bridge
 from .const import CATCH_UP_DELAY, CONF_SIDEBAR, DEFAULTS, DOMAIN
-from .panel import async_register_panel, async_register_static, async_remove_panel
+from .panel import async_add_test_card, async_register_panel, async_register_static, async_remove_panel
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -23,6 +23,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket.async_register(hass)
     await async_register_static(hass)
     await async_register_panel(hass, bool({**DEFAULTS, **entry.options}[CONF_SIDEBAR]))
+    async_add_test_card(hass)
 
     # What's on now, onto the TVs (and what ended while Home Assistant was off, off them), once it has checked
     @callback

@@ -36,6 +36,18 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 | Alerts | Which alerts (targets, lowest priority, notifications), how they look (label, style colour, camera, position, how long, with a sketch), the buttons and Snooze, and the sidebar item. Saved at once |
 | Activity | The last 200 things done: shown, closed, skipped and why, button presses, errors |
 
+## The test card
+
+The integration adds a card to every dashboard: **Easy Alerts TV: test** (`type: custom:easy-alerts-tv-test-card`,
+for administrators). Pick the TV, tap a step, look at the TV, then **Pass** or **Fail**:
+
+1. Test popup · 2. Info alert · 3. Style colour · 4. Critical alert · 5. Notification · 6. Doorbell camera (pick the
+camera on the card) · 7. Buttons (press them with the remote; the press shows on the card) · 8. Positions (all 9) ·
+9. Close the test popups · 10. Catch up.
+
+The test popups use the settings on the Alerts tab and never acknowledge or snooze a real alert. Each verdict goes
+into the page's **Activity** (Tests), and the latest show at the bottom of the card.
+
 ## What a TV shows
 
 - The alert's message as the title, with its label before it ("Leak · Sink: water!"), and the line under it; for a

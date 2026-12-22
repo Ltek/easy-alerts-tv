@@ -255,3 +255,39 @@ async def _tick(hass: HomeAssistant, seconds: float = 1) -> None:
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
     await hass.async_block_till_done()
+
+
+async def test_the_test_cards_samples_verdicts_and_buttons(hass: HomeAssistant, hass_ws_client) -> None:
+    tv = _tv(hass, "tv")
+    pipup, ea = await _setup(hass, tvs=[tv], camera=False)
+    c = await hass_ws_client(hass)
+
+    async def ws(**m: Any) -> Any:
+        await c.send_json_auto_id(m)
+        r = await c.receive_json()
+        return r.get("result", r.get("error"))
+
+    assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="styled"))["error"] is None
+    d = pipup[-1].data
+    assert (d["popup_id"], d["title"], d["border_color"], d["duration"]) == ("ea-test-styled", "Leak · Kitchen sink: water!", "#00bcd4", 30)
+    assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera"))["error"] == "pick a camera first"
+    await ws(type=f"{DOMAIN}/sample", tv=tv, kind="camera", camera="camera.front")
+    assert pipup[-1].data["camera_entity"] == "camera.front", "a sample shows its camera even with Camera off"
+    await ws(type=f"{DOMAIN}/sample", tv=tv, kind="position", position="top_left")
+    d = pipup[-1].data
+    assert (d["position"], d["duration"], d["title"]) == ("top_left", 4, "Position: top left") and "buttons" not in d
+    await ws(type=f"{DOMAIN}/sample", tv=tv, kind="notification")
+    assert (pipup[-1].data["title"], pipup[-1].data["message"]) == ("Bypasses - All Off", "All bypasses are now off.")
+    await ws(type=f"{DOMAIN}/sample", tv=tv, kind="buttons")
+    assert [b["id"] for b in pipup[-1].data["buttons"]] == ["ack", "snooze"]
+    await _fire(hass, "pipup_button", {"popup_id": "ea-test-buttons", "button": "snooze", "device_name": "Den"})
+    b = hass.data[DOMAIN]
+    assert ea == [], "a test press acknowledges nothing"
+    assert b.log[0]["button"] == "snooze" and "it works" in b.log[0]["why"]
+    assert pipup[-1].service == "dismiss" and pipup[-1].data["popup_id"] == "ea-test-buttons"
+    await ws(type=f"{DOMAIN}/verdict", step="3 Style colour", ok=True, tv=tv)
+    assert (b.log[0]["what"], b.log[0]["alert"], b.log[0]["ok"]) == ("verdict", "✓ Pass: 3 Style colour", True)
+    n = len(pipup)
+    assert (await ws(type=f"{DOMAIN}/clear_samples"))["closed"] == 4  # styled, camera, position, notification
+    assert {x.data["popup_id"] for x in pipup[n:]} == {"ea-test-styled", "ea-test-camera", "ea-test-position", "ea-test-notification"}
+    assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="nope"))["error"] == "no sample nope"
