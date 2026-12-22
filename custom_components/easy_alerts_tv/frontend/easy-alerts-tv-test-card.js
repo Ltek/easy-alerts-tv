@@ -1,7 +1,7 @@
 // Easy Alerts TV: the test card (custom:easy-alerts-tv-test-card). Added to every dashboard by the integration.
 // One row per step: tap it to run it on the chosen TV; Pass / Fail on the right say how it looked. Each verdict goes
 // into Easy Alerts TV's activity (its page → Activity → Tests), and the last ones show at the bottom.
-// Version: v2026.12.22.3
+// Version: v2026.12.22.4
 
 const TVT_DOMAIN = "easy_alerts_tv";
 const tvtEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -9,6 +9,7 @@ const TVT_POSITIONS = ["top_left", "top_center", "top_right", "center_right", "b
 /** The steps: [id, name, description, icon, verdict?] */
 const TVT_STEPS = [
   ["plain", "Test popup", "A plain test popup with an OK button, for 15 s.", "mdi:play-circle-outline", true],
+  ["banner", "Easy Alerts banner", "The real banner, drawn as on a screen, in the look picked above.", "mdi:web", true],
   ["info", "Info alert", "Info · Washer done, the line under it, a blue border.", "mdi:information-outline", true],
   ["styled", "Style colour", "Leak · Kitchen sink: water! with a cyan border (needs Style colour on).", "mdi:palette-outline", true],
   ["critical", "Critical alert", "Smoke · Smoke in the kitchen, with a red border.", "mdi:alert-octagon-outline", true],
@@ -75,7 +76,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
         };
         await go(0);
         return;
-      } else err = (await this._ws("sample", { tv: this._tv, kind: step, camera: this._camera || "" })).error;
+      } else err = (await this._ws("sample", { tv: this._tv, kind: step, camera: this._camera || "", look: this._look || "info" })).error;
       if (err) this._note(`Not shown: ${err}`, true);
       else if (step !== "sync" && step !== "clear") this._note(`Sent to ${this._tvName(this._tv)}. Look at the TV, then Pass or Fail.`);
       else if (step === "clear") this._note("Closed the test popups.");
@@ -109,7 +110,8 @@ class EasyAlertsTvTestCard extends HTMLElement {
             <ha-icon icon="mdi:television"></ha-icon>${tvtEsc(t.name)}${t.online === false ? " (offline)" : ""}</button>`).join("")
             : `<span class="bad">No PiPup TVs found. Set them up in the PiPup integration.</span>`}</div>
           ${tv?.problems?.length ? `<div class="bad small">${tv.problems.map(tvtEsc).join(". ")}.</div>` : ""}
-          <label class="cam"><span>Camera for step 6</span><input list="tvt-cams" data-cam value="${tvtEsc(this._camera || "")}" placeholder="camera.front_door">
+          <div class="lk"><span>Look for step 2</span><div class="tvs">${(s.banner_looks || []).map((l) => `<button class="tvc ${(this._look || "info") === l ? "on" : ""}" data-look="${tvtEsc(l)}">${tvtEsc(l.replace(/^d:/, ""))}</button>`).join("")}</div></div>
+          <label class="cam"><span>Camera for step 7</span><input list="tvt-cams" data-cam value="${tvtEsc(this._camera || "")}" placeholder="camera.front_door">
             <datalist id="tvt-cams">${Object.keys(this._hass?.states || {}).filter((e) => e.startsWith("camera.")).sort()
               .map((e) => `<option value="${tvtEsc(e)}">${tvtEsc(this._hass.states[e].attributes?.friendly_name || e)}</option>`).join("")}</datalist></label>
           ${this._msg ? `<div class="msg ${this._msg.bad ? "bad" : ""}">${tvtEsc(this._msg.text)}</div>` : ""}</div>`;
@@ -121,7 +123,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
             <button class="pf fail" data-fail="${id}"><ha-icon icon="mdi:close"></ha-icon>Fail</button></div>`
         : `<div class="row one">${main}</div>`;
     }).join("");
-    const log = (s?.log || []).filter((x) => x.what === "verdict" || x.what === "test" || x.what === "button" || x.what === "error").slice(0, 12)
+    const log = (s?.log || []).filter((x) => ["verdict", "test", "button", "error", "drawn"].includes(x.what)).slice(0, 12)
       .map((x) => `<li class="${x.what === "error" || x.ok === false ? "bad" : x.ok ? "ok" : ""}"><span>${tvtEsc(x.what === "button" ? `Button ${x.button} pressed` : x.alert || x.what)}${x.why ? ` · ${tvtEsc(x.why)}` : ""}${x.error ? ` · ${tvtEsc(x.error)}` : ""}</span>
         <time>${new Date(x.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time></li>`).join("");
     this.shadowRoot.innerHTML = `<style>${TVT_CSS}</style><ha-card>${head}<div class="rows">${rows}</div>
@@ -132,6 +134,7 @@ class EasyAlertsTvTestCard extends HTMLElement {
     const b = e.target.closest?.("button");
     if (!b) return;
     if (b.dataset.tv) { this._tv = b.dataset.tv; this._render(); }
+    else if (b.dataset.look) { this._look = b.dataset.look; this._render(); }
     else if (b.dataset.run) this._run(b.dataset.run);
     else if (b.dataset.pass) this._verdict(b.dataset.pass, true);
     else if (b.dataset.fail) this._verdict(b.dataset.fail, false);
@@ -190,6 +193,7 @@ const TVT_CSS = `
     border-radius: 16px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; --mdc-icon-size: 16px; }
   .tvc.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .tvc.off:not(.on) { opacity: .6; }
+  .lk { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--secondary-text-color); }
   .cam { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--secondary-text-color); position: relative; }
   .cam input { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--divider-color); box-sizing: border-box; width: 100%;
     background: var(--card-background-color); color: var(--primary-text-color); }

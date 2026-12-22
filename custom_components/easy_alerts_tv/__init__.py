@@ -21,6 +21,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN] = bridge
     entry.runtime_data = bridge
     websocket.async_register(hass)
+    if not hass.data.get(f"{DOMAIN}_view"):
+        from .banner import BannerView  # noqa: PLC0415
+
+        try:
+            hass.http.register_view(BannerView(hass))
+            hass.data[f"{DOMAIN}_view"] = True
+        except Exception:  # noqa: BLE001 - no http (tests): banners go as PiPup popups
+            pass
     await async_register_static(hass)
     await async_register_panel(hass, bool({**DEFAULTS, **entry.options}[CONF_SIDEBAR]))
     async_add_test_card(hass)

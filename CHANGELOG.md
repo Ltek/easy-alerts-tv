@@ -1,5 +1,18 @@
 # Changelog
 
+## v2026.12.22.4
+
+- **Easy Alerts' own banner on the TV** (Alerts tab → Look → Easy Alerts' banner). A small page draws the banner with
+  Easy Alerts' card code, as on a screen: the style's colours, design and animation, its icon and label. PiPup shows
+  it as a see-through web popup, with no frame of its own; the buttons stay under it. Banner size is a setting.
+  Each page has its own unguessable link (2 hours), so the TV needs no login. The page reports back when it has
+  drawn the banner: Activity says "Drawn on the TV", or why not. An alert with a camera still goes as PiPup's camera
+  popup. The default stays PiPup's popup until it's tried on a TV.
+- **Test card, step 2: Easy Alerts banner**, in a look picked on the card (info, water, fire, toxic, radiate),
+  whatever the Look setting.
+- Colours go to PiPup as it takes them (#RRGGBB): a style's colour in another form is left out instead of failing.
+- Needs Easy Alerts & Popups 2026.12.22.69 or later (its event carries the style's whole look).
+
 ## v2026.12.22.3
 
 - **A test card**, added to every dashboard by the integration: `custom:easy-alerts-tv-test-card` (Easy Alerts TV:

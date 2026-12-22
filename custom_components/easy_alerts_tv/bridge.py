@@ -20,15 +20,24 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from .banner import Pages
 from .const import (
-    APP_BUTTONS, CAMERA_MODES, CONF_BUTTONS, CONF_CAMERA, CONF_CAMERA_MODE, CONF_COLORS, CONF_DURATION, CONF_LABEL,
+    BANNER_URL, CONF_BANNER_H, CONF_BANNER_W, CONF_LOOK, APP_BUTTONS, CAMERA_MODES, CONF_BUTTONS, CONF_CAMERA, CONF_CAMERA_MODE, CONF_COLORS, CONF_DURATION, CONF_LABEL,
     CONF_MIN_PRIORITY, CONF_NOTIFICATIONS, CONF_POSITION, CONF_SKIP_OFF, CONF_SNOOZE_MIN, CONF_TARGETS, CONF_TVS,
     DEFAULTS, DOMAIN, EASY_ALERTS, EASY_ALERTS_MIN, EVENT_ALERT, EVENT_BUTTON, LOG_KEPT, PIPUP, PRIORITIES, SHOWN_KEPT,
 )
 
 _LOGGER = logging.getLogger(__name__)
 _URGENCY = {"critical": "critical", "warning": "warning", "info": "info", "low": "info"}
-_COLOR = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$")
+_HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+
+
+def pipup_color(c: Any) -> str | None:
+    """A colour as PiPup takes it (#RRGGBB or #AARRGGBB), or None."""
+    c = str(c or "").strip()
+    if not _HEX.match(c):
+        return None
+    return "#" + "".join(x * 2 for x in c[1:]) if len(c) == 4 else c
 TEST_ID = "ea-test"
 # The test card's samples: what each shows (as an alert's start would say it)
 SAMPLES: dict[str, dict[str, Any]] = {
@@ -39,7 +48,9 @@ SAMPLES: dict[str, dict[str, Any]] = {
     "camera": {"label": "Doorbell", "message": "Someone is at the front door", "secondary": "", "priority": "warning"},
     "buttons": {"label": "Test", "message": "Press Acknowledge or Snooze with the remote", "secondary": "The press shows on the test card", "priority": "info"},
     "position": {"label": "", "message": "Position", "secondary": "", "priority": "info"},
+    "banner": {"label": "", "message": "Easy Alerts' own banner", "secondary": "The same drawing as on a screen", "priority": "info"},
 }
+BANNER_LOOKS = ["info", "water", "fire", "d:toxic", "d:radiate"]
 
 
 def popup_id(alert: str, key: str) -> str:
@@ -66,6 +77,7 @@ class Bridge:
         self._warned: set[str] = set()
         self.version = 0  # changes with anything the page shows
         self.samples: dict[str, list[str]] = {}  # the test card's popups on the TVs: id → TVs
+        self.pages = Pages()  # the banners' pages (Easy Alerts' own banner on a TV)
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -208,8 +220,8 @@ class Bridge:
                                "duration": int(o[CONF_DURATION])}
         if d.get("secondary"):
             out["message"] = d["secondary"]
-        if o[CONF_COLORS] and _COLOR.match(str(d.get("color") or "").strip()):
-            out["border_color"] = str(d["color"]).strip()
+        if o[CONF_COLORS] and (col := pipup_color(d.get("color"))):
+            out["border_color"] = col
         if o[CONF_CAMERA] and str(d.get("camera") or "").startswith("camera."):
             out["camera_entity"] = d["camera"]
             out["camera_mode"] = o[CONF_CAMERA_MODE] if o[CONF_CAMERA_MODE] in CAMERA_MODES else "mjpeg"
@@ -218,7 +230,44 @@ class Bridge:
         if o[CONF_BUTTONS]:
             out["buttons"] = [{"id": "ack", "label": "Acknowledge"},
                               {"id": "snooze", "label": f"Snooze {_dur(int(o[CONF_SNOOZE_MIN]))}"}]
+        if (d.get("force_look") or o[CONF_LOOK]) == "banner" and "camera_entity" not in out:
+            url = self.banner_url(d, pid)
+            if url:  # Easy Alerts' own banner, in a see-through web popup: no PiPup text, frame or border
+                for k in ("title", "message", "urgency", "border_color"):
+                    out.pop(k, None)
+                out.update(web_url=url, transparent=True, media_width=int(o[CONF_BANNER_W]), media_height=int(o[CONF_BANNER_H]),
+                           background_color="#00000000", padding=0, border_width=0, media_full_bleed=True)
         return out
+
+    def base_url(self) -> str | None:
+        """Home Assistant's address as a TV on the home network reaches it."""
+        from homeassistant.helpers.network import NoURLAvailableError, get_url  # noqa: PLC0415
+
+        for kw in ({"allow_external": False, "allow_cloud": False}, {"allow_cloud": False}, {}):
+            try:
+                return get_url(self.hass, **kw)
+            except NoURLAvailableError:
+                continue
+        return None
+
+    def banner_url(self, d: dict[str, Any], pid: str) -> str | None:
+        """A page that draws the alert's banner as a screen does, at an unguessable link."""
+        base = self.base_url()
+        if not base:
+            self.note("error", alert=d.get("name"), error="No address for Home Assistant (Settings → System → Network): sent as a PiPup popup")
+            return None
+        label = d.get("label") if self.opts[CONF_LABEL] else ""
+        banner = {"message": str(d.get("message") or d.get("name") or "Alert"), "priority": str(d.get("priority") or "info"),
+                  "duration": 0, "dismissible": False, "badge": False if d.get("label_hidden") or not self.opts[CONF_LABEL] else (label or None)}
+        if d.get("secondary"):
+            banner["title"] = str(d["secondary"])
+        if d.get("icon"):
+            banner["icon"] = str(d["icon"])
+        style_def = dict(d.get("style_def") or {})
+        if self.opts[CONF_COLORS] and d.get("color") and "color" not in style_def:
+            style_def["color"] = d["color"]
+        tok = self.pages.add({k: v for k, v in banner.items() if v is not None}, style_def, pid, str(d.get("name") or "Alert"))
+        return f"{base.rstrip('/')}{BANNER_URL}/{tok}"
 
     async def _call(self, service: str, tv: str, data: dict[str, Any]) -> str | None:
         """None when it worked, else the error."""
@@ -261,10 +310,10 @@ class Bridge:
                 sent.append(tv)
         if sent:
             self.shown[pid] = {"alert": d.get("alert"), "entity": d.get("entity"), "name": d.get("name"),
-                               "title": data["title"], "tvs": sent, "t": round(time.time())}
+                               "title": data.get("title") or d.get("message"), "tvs": sent, "t": round(time.time())}
             while len(self.shown) > SHOWN_KEPT:
                 self.shown.pop(next(iter(self.shown)))
-            self.note("shown", alert=d.get("name"), entity=d.get("entity"), tvs=sent, title=data["title"],
+            self.note("shown", alert=d.get("name"), entity=d.get("entity"), tvs=sent, title=data.get("title") or d.get("message"),
                       camera=data.get("camera_entity"))
         return sent
 
@@ -332,7 +381,7 @@ class Bridge:
             self.note("synced", why=f"{shown} shown, {closed} closed")
         return {"closed": closed, "shown": shown}
 
-    async def sample(self, tv: str, kind: str, camera: str = "", position: str = "") -> str | None:
+    async def sample(self, tv: str, kind: str, camera: str = "", position: str = "", look: str = "") -> str | None:
         """One of the test card's samples on one TV, with the current settings (30 s; a position 4 s)."""
         if kind not in SAMPLES:
             return f"no sample {kind}"
@@ -343,6 +392,10 @@ class Bridge:
             d["camera"] = camera
         if kind == "position":
             d["message"] = f"Position: {position.replace('_', ' ')}"
+        if kind == "banner":  # Easy Alerts' own banner, whatever the Look setting, in a preset style
+            look = look if look in BANNER_LOOKS else "info"
+            d.update(force_look="banner", style_def={"look": look}, label="Test", priority="critical" if look in ("fire", "d:toxic") else "info",
+                     message=f"Easy Alerts banner: {look.removeprefix('d:')}")
         pid = f"{TEST_ID}-{kind}"
         data = {**self.payload(d, pid), "duration": 4 if kind == "position" else 30}
         if kind == "camera":  # a sample shows its camera whatever the Camera setting
@@ -358,7 +411,7 @@ class Bridge:
             if tv not in self.samples[pid]:
                 self.samples[pid].append(tv)
         if kind != "position" or err:
-            self.note("error" if err else "test", alert=d["name"], tvs=[tv], title=data["title"], error=err)
+            self.note("error" if err else "test", alert=d["name"], tvs=[tv], title=data.get("title") or d.get("message"), error=err)
         return err
 
     async def clear_samples(self) -> int:

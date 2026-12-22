@@ -16,7 +16,7 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 
 ## Needs
 
-- **Easy Alerts & Popups** 2026.12.22.68 or later.
+- **Easy Alerts & Popups** 2026.12.22.69 or later.
 - **PiPup** (mhoogenbosch/ha-pipup) 2.2.0 or later, with the PiPup app on each TV and its TVs set up there. Buttons
   need the app 0.3.0 or later.
 
@@ -41,9 +41,9 @@ It's a separate integration: Easy Alerts & Popups works the same without it, and
 The integration adds a card to every dashboard: **Easy Alerts TV: test** (`type: custom:easy-alerts-tv-test-card`,
 for administrators). Pick the TV, tap a step, look at the TV, then **Pass** or **Fail**:
 
-1. Test popup · 2. Info alert · 3. Style colour · 4. Critical alert · 5. Notification · 6. Doorbell camera (pick the
-camera on the card) · 7. Buttons (press them with the remote; the press shows on the card) · 8. Positions (all 9) ·
-9. Close the test popups · 10. Catch up.
+1. Test popup · 2. Easy Alerts banner (pick the look on the card) · 3. Info alert · 4. Style colour · 5. Critical alert · 6. Notification · 7. Doorbell camera (pick the
+camera on the card) · 8. Buttons (press them with the remote; the press shows on the card) · 9. Positions (all 9) ·
+10. Close the test popups · 11. Catch up.
 
 The test popups use the settings on the Alerts tab and never acknowledge or snooze a real alert. Each verdict goes
 into the page's **Activity** (Tests), and the latest show at the bottom of the card.
@@ -59,7 +59,10 @@ into the page's **Activity** (Tests), and the latest show at the bottom of the c
 It closes when the alert clears, or is acknowledged or snoozed anywhere. 30 seconds after Home Assistant starts, it
 catches up: popups whose alert ended meanwhile close, and alerts on now show.
 
-Not on a TV: the style's design and animation, and popups made of other cards (those go as text).
+**Look** (Alerts tab): PiPup's own popup (above), or **Easy Alerts' banner**: the real banner, drawn by a small page
+with Easy Alerts' card code (the style's colours, design and animation), in a see-through PiPup web popup. Each
+banner's page has its own link, valid for 2 hours; the TV needs no login. Popups made of other cards still go as
+text, and an alert with a camera as PiPup's camera popup.
 
 ## When something doesn't show
 

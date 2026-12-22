@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.easy_alerts_tv.bridge import popup_id
-from custom_components.easy_alerts_tv.const import DOMAIN
+from custom_components.easy_alerts_tv.const import BANNER_URL, DOMAIN
 
 LEAK = {"state": "started", "alert": "leak", "name": "Leak", "entity": "binary_sensor.sink", "key": "binary_sensor.sink||||=||\"on\"",
         "label": "Leak", "message": "Sink: water!", "secondary": "Check under the sink", "priority": "critical",
@@ -291,3 +291,37 @@ async def test_the_test_cards_samples_verdicts_and_buttons(hass: HomeAssistant, 
     assert (await ws(type=f"{DOMAIN}/clear_samples"))["closed"] == 4  # styled, camera, position, notification
     assert {x.data["popup_id"] for x in pipup[n:]} == {"ea-test-styled", "ea-test-camera", "ea-test-position", "ea-test-notification"}
     assert (await ws(type=f"{DOMAIN}/sample", tv=tv, kind="nope"))["error"] == "no sample nope"
+
+
+async def test_banner_look_a_see_through_web_popup_with_its_own_page(hass: HomeAssistant, hass_client_no_auth) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.internal_url = "http://192.168.1.10:8123"
+    tv = _tv(hass, "tv")
+    pipup, _ = await _setup(hass, tvs=[tv], look="banner", banner_width=800, banner_height=220)
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "style_def": {"look": "d:toxic"}, "icon": "mdi:water", "color": "#00bcd4"})
+    d = pipup[-1].data
+    assert d["web_url"].startswith("http://192.168.1.10:8123/api/easy_alerts_tv/banner/")
+    assert (d["transparent"], d["media_width"], d["media_height"], d["background_color"], d["padding"], d["border_width"]) == (True, 800, 220, "#00000000", 0, 0)
+    assert not {"title", "message", "urgency", "border_color"} & set(d) and [b["id"] for b in d["buttons"]] == ["ack", "snooze"]
+    path = d["web_url"].removeprefix("http://192.168.1.10:8123")
+    c = await hass_client_no_auth()
+    r = await c.get(path)
+    body = await r.text()
+    assert r.status == 200 and "/easy_alerts/easy-alert-card.js" in body and '"look": "d:toxic"' in body and "Kitchen sink" not in body
+    assert '"message": "Sink: water!"' in body and '"badge": "Leak"' in body and '"title": "Check under the sink"' in body
+    assert '"color": "#00bcd4"' in body, "the style's colour"
+    r = await c.post(path, json={"ok": True, "why": "design toxic"})
+    b = hass.data[DOMAIN]
+    assert r.status == 204 and b.log[0]["what"] == "drawn" and "design toxic" in b.log[0]["why"]
+    assert (await c.get(BANNER_URL + "/nope")).status == 404
+    # an alert with a camera still goes as PiPup's camera popup
+    await _fire(hass, "easy_alerts_alert", {**LEAK, "key": "cam", "camera": "camera.front"})
+    assert "web_url" not in pipup[-1].data and pipup[-1].data["camera_entity"] == "camera.front"
+
+
+async def test_colours_go_to_pipup_as_hex(hass: HomeAssistant) -> None:
+    from custom_components.easy_alerts_tv.bridge import pipup_color  # noqa: PLC0415
+
+    assert [pipup_color(c) for c in ("#abc", "#00bcd4", "#8000bcd4", "rgba(0,0,0,.5)", "red", "")] == ["#aabbcc", "#00bcd4", "#8000bcd4", None, None, None]

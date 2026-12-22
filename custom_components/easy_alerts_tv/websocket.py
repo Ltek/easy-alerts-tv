@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import (
     CAMERA_MODES, CONF_BUTTONS, CONF_CAMERA, CONF_CAMERA_MODE, CONF_COLORS, CONF_DURATION, CONF_LABEL, CONF_MIN_PRIORITY,
     CONF_NOTIFICATIONS, CONF_POSITION, CONF_SIDEBAR, CONF_SKIP_OFF, CONF_SNOOZE_MIN, CONF_TARGETS, CONF_TVS, DEFAULTS,
-    DOMAIN, EASY_ALERTS, POSITIONS, PRIORITIES, VERSION,
+    DOMAIN, EASY_ALERTS, POSITIONS, PRIORITIES, VERSION, CONF_LOOK, CONF_BANNER_W, CONF_BANNER_H, LOOKS,
 )
 
 OPTIONS_SCHEMA = vol.Schema({
@@ -26,7 +26,13 @@ OPTIONS_SCHEMA = vol.Schema({
     vol.Optional(CONF_SKIP_OFF): bool, vol.Optional(CONF_BUTTONS): bool,
     vol.Optional(CONF_SNOOZE_MIN): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
     vol.Optional(CONF_SIDEBAR): bool,
+    vol.Optional(CONF_LOOK): vol.In(LOOKS),
+    vol.Optional(CONF_BANNER_W): vol.All(vol.Coerce(int), vol.Range(min=200, max=1920)),
+    vol.Optional(CONF_BANNER_H): vol.All(vol.Coerce(int), vol.Range(min=60, max=1080)),
 })
+
+
+from .bridge import BANNER_LOOKS  # noqa: E402
 
 
 def _bridge(hass: HomeAssistant):
@@ -46,7 +52,7 @@ def state(hass: HomeAssistant) -> dict[str, Any]:
     b = _bridge(hass)
     hub = hass.data.get(EASY_ALERTS)
     tvs = sorted({*b.popup_sensors(), *b.opts[CONF_TVS]})
-    return {"version": VERSION, "options": b.opts, "defaults": DEFAULTS, "positions": POSITIONS, "camera_modes": CAMERA_MODES,
+    return {"version": VERSION, "options": b.opts, "defaults": DEFAULTS, "positions": POSITIONS, "camera_modes": CAMERA_MODES, "banner_looks": BANNER_LOOKS,
             "tvs": [b.health(t) for t in tvs], "targets": sorted(getattr(hub, "targets", None) or {}),
             "shown": [{"popup_id": k, **v} for k, v in reversed(list(b.shown.items()))], "log": list(b.log),
             "checks": b.checks(), "problems": b.problems(), "rev": b.version}
@@ -126,12 +132,13 @@ def ws_clear_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 # ── The test card (custom:easy-alerts-tv-test-card) ──────────────────────────────────────────────────────────────
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/sample", vol.Required("tv"): str, vol.Required("kind"): str,
-                                  vol.Optional("camera", default=""): str, vol.Optional("position", default=""): vol.In(["", *POSITIONS])})
+                                  vol.Optional("camera", default=""): str, vol.Optional("position", default=""): vol.In(["", *POSITIONS]),
+                                  vol.Optional("look", default=""): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_sample(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     b = _bridge(hass)
-    err = await b.sample(msg["tv"], msg["kind"], msg["camera"], msg["position"]) if b else "not set up"
+    err = await b.sample(msg["tv"], msg["kind"], msg["camera"], msg["position"], msg["look"]) if b else "not set up"
     connection.send_result(msg["id"], {"error": err})
 
 
