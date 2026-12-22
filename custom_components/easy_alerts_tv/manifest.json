@@ -1,0 +1,19 @@
+{
+  "domain": "easy_alerts_tv",
+  "name": "Easy Alerts TV (Ltek)",
+  "after_dependencies": [
+    "easy_alerts",
+    "pipup"
+  ],
+  "codeowners": [
+    "@Ltek"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Ltek/easy-alerts-tv",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Ltek/easy-alerts-tv/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "2026.12.22.1"
+}
